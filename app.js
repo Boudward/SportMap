@@ -1,0 +1,346 @@
+/* INVENTAIRE DES SITES – application – version 1.0.0 (structure reprise de Stades 3M 4.21.0) */
+const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
+const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
+function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
+ try{const t=(location.hash.match(/access_token=([^&]+)/)||[])[1];if(!t)return null;const p=JSON.parse(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));for(const k in ENVS)if(p.iss&&p.iss.indexOf(new URL(ENVS[k].url).host)>=0)return k}catch(e){}return null}
+let ENV = envDuLien() || sessionStorage.getItem("si_env") || "prod";if(!ENVS[ENV])ENV="prod";
+let sb = supabase.createClient(ENVS[ENV].url, ENVS[ENV].key);
+function appliquerEnv(){sessionStorage.setItem("si_env",ENV);const t=ENV==="test";document.getElementById("envb").classList.toggle("hide",!t);document.title=(t?"[TEST] ":"")+TITRE0;const p=document.getElementById("pdet");if(p)p.classList.toggle("hide",!PH())}
+const $ = id => document.getElementById(id);
+const ROLES = {admin:"Admin",responsable_service:"Responsable de service technique",referent_technique:"Référent technique",referent_comptable:"Référent comptable",referent_marche:"Référent marché",superviseur:"Superviseur"};
+const NOTICE = {admin:"notices/notice_administrateur.html",responsable_service:"notices/notice_administrateur.html",referent_technique:"notices/notice_referent_technique.html"};
+const ED=["admin","responsable_service","referent_technique"], STAFF=["admin","responsable_service"];
+const SPROP={ville:"Ville",metropole:"Métropole"}, SSEC={est:"Est",ouest:"Ouest"};
+const SCAT={gymnase:"Gymnase",salle_sports:"Salle de sports",stade:"Stade",peps:"PEPS",boulodrome:"Boulodrome",autre:"Autre"};
+const CCOL={gymnase:"#2457c5",salle_sports:"#7a3fd1",stade:"#1d8a4e",peps:"#d2601a",boulodrome:"#a88300",autre:"#5d6e77"},CMET="#c0266d";
+const CENTRE=(window.SI_CARTE&&window.SI_CARTE.centre)||[43.6108,3.8767],ZOOM=(window.SI_CARTE&&window.SI_CARTE.zoom)||12; // Montpellier
+let me, sites=[], tab="l", POS=null, SORT={k:"nom",d:1};
+const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const opts = (o,all)=>(all!=null?`<option value="">${all}</option>`:"")+Object.entries(o).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join("");
+const norm = s => String(s??"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").trim();
+const tlTime=d=>new Date(d).toLocaleString("fr-FR",{dateStyle:"short",timeStyle:"short"}), dDay=d=>new Date(d).toLocaleDateString("fr-FR");
+const today=()=>new Date().toISOString().slice(0,10);
+const nm=()=>`${me.prenom||""} ${me.nom||""}`.trim()||me.email;
+const role=()=>me.role, canEd=()=>me&&me.actif&&ED.includes(me.role), canCpt=()=>canEd()||(me&&me.actif&&me.role==="referent_comptable"), staff=()=>me&&STAFF.includes(me.role);
+const hasGeo=s=>s&&s.latitude!=null&&s.longitude!=null&&s.latitude!==""&&!isNaN(+s.latitude);
+const colOf=s=>s.proprietaire==="metropole"?CMET:(CCOL[s.categorie_site]||CCOL.autre);
+const km=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dA=r(b[0]-a[0]),dO=r(b[1]-a[1]),h=Math.sin(dA/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dO/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
+const TRASH='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+
+// ===== CONNEXION (identique à Stades 3M : e-mail + mot de passe, demande de compte, mot de passe oublié) =====
+let signup=false;
+$("tog").onclick=()=>{signup=!signup;$("pwb").classList.toggle("hide",signup);$("lmsg").style.color="";$("sg").classList.toggle("hide",!signup);$("lt").textContent=signup?"Demande de création de compte":"Connexion";
+ $("go").textContent=signup?"Envoyer la demande":"Se connecter";$("tog").textContent=signup?"J'ai déjà un compte":"Demander un compte";$("lmsg").textContent=""};
+$("go").onclick=async()=>{$("lmsg").style.color="";
+ const email=$("em").value,password=$("pw").value;
+ if(signup){
+  if(![$("sn"),$("sp"),$("ss"),$("sf"),$("em")].every(i=>i.value.trim())){$("lmsg").textContent="Renseignez tous les champs.";return}
+  const {error}=await sb.from("demandes_compte").insert({nom:$("sn").value.trim(),prenom:$("sp").value.trim(),societe:$("ss").value.trim(),fonction:$("sf").value.trim(),email:email.trim()});
+  if(error){$("lmsg").textContent="Demande impossible : "+errMsg(error);return}
+  $("lmsg").style.color="var(--ok)";$("lmsg").textContent="Demande envoyée. L'administrateur l'examinera puis vous invitera par e-mail à choisir votre mot de passe.";return}
+ const {error}=await sb.auth.signInWithPassword({email,password});
+ if(error)$("lmsg").textContent=/fetch|network|NetworkError/i.test(error.message||"")?"Connexion au serveur impossible : vérifiez votre réseau et que le projet Supabase est actif.":"Connexion impossible : vérifiez l'e-mail et le mot de passe.";else start()};
+$("pw").addEventListener("keydown",e=>{if(e.key==="Enter")$("go").click()});
+$("out").onclick=async()=>{await sb.auth.signOut();location.reload()};
+$("lt").onclick=()=>{if(!ENVS.test)return;ENV=ENV==="test"?"prod":"test";sb=supabase.createClient(ENVS[ENV].url,ENVS[ENV].key);appliquerEnv();$("lmsg").textContent=""}; // lien invisible : bascule prod <-> test
+$("fgt").onclick=async()=>{const m=$("em").value.trim();$("lmsg").style.color="";if(!m){$("lmsg").textContent="Saisissez d'abord votre adresse e-mail.";return}
+ const {error}=await sb.auth.resetPasswordForEmail(m,{redirectTo:location.origin+location.pathname});$("lmsg").style.color=error?"":"var(--ok)";$("lmsg").textContent=error?errMsg(error):"Si cette adresse correspond à un compte, un lien de réinitialisation vient d'être envoyé."};
+$("dPw").addEventListener("cancel",e=>e.preventDefault());
+$("pwok").onclick=async()=>{if($("np1").value.length<12){$("pmsg").textContent="12 caractères minimum.";return}
+ const {error}=await sb.auth.updateUser({password:$("np1").value});
+ if(error){$("pmsg").textContent="Enregistrement impossible : "+errMsg(error);return}
+ $("dPw").close();history.replaceState(null,"",location.pathname)};
+sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&me)location.reload()});
+$("hlp").onclick=()=>window.open(NOTICE[me&&me.role]||"notices/notice_consultation.html","_blank","noopener,noreferrer");
+
+const ERRS={sites_gps_coherent:"Latitude et longitude doivent être renseignées ensemble.",sites_comptable_seul:"Votre profil ne peut modifier que la fonction et la sous-fonction comptables."};
+function errMsg(e){const m=(e&&e.message)||String(e);if(/Could not find the '[^']+' column|schema cache/i.test(m))return "La base de données n'est pas à jour : exécutez la dernière migration SQL.";if(/JWT expired|invalid JWT/i.test(m))return "Votre session a expiré : reconnectez-vous.";for(const k in ERRS)if(m.includes(k))return ERRS[k];
+ if(e.code==="23505")return "Cet élément existe déjà (code de site en double ?).";if(e.code==="23503")return "Cet élément est utilisé ailleurs : suppression impossible.";
+ if(e.code==="42501"||/row-level security|permission denied/i.test(m))return "Action non autorisée pour votre profil.";if(/Failed to fetch|NetworkError/i.test(m))return "Connexion impossible : vérifiez votre réseau.";return m}
+async function allRows(t,ord){let r=[];for(let i=0;;i+=1000){const {data,error}=await sb.from(t).select("*").order(ord||"id").range(i,i+999);if(error)return{error};r=r.concat(data);if(data.length<1000)return{data:r}}}
+
+// ===== PHOTOS (même principe que Stades 3M : compression avant envoi, stockage privé, liens signés, suppression différée) =====
+const PHN=10,phKo=o=>Math.round(o/1024),phStaff=()=>staff();
+let PHMAX=409600,PHL=[],PHS=[],PHZ="o",PHC=null,PHI=0,PHU={},PHST=[];
+function PH(){return !(ENVS[ENV]&&ENVS[ENV].photos===false)}
+async function phCfg(){if(!PH())return;const {data}=await sb.from("parametres").select("cle,valeur").eq("cle","photo_max_octets");(data||[]).forEach(r=>{if(+r.valeur>0)PHMAX=+r.valeur});if($("phko")){$("phko").value=phKo(PHMAX);$("phko").oninput()}}
+async function phInit(){const p=$("pdet");if(p)p.classList.toggle("hide",!PH());if(!PH())return;await phCfg();if(phStaff())phVider()}
+const phCanDel=p=>phStaff()||p.auteur_id===me.id;
+async function phUrls(l){const now=Date.now(),need=l.filter(p=>!PHU[p.chemin]||PHU[p.chemin].exp<now+6e4);if(!need.length)return;const r=await sb.storage.from("photos").createSignedUrls(need.map(p=>p.chemin),3600);(r.data||[]).forEach(x=>{if(x.signedUrl)PHU[x.path]={u:x.signedUrl,exp:now+36e5}})}
+const phU=p=>(PHU[p.chemin]||{}).u||"";
+const phIllu=l=>l.find(p=>p.principale)||l[0];
+const phGrid=(l,z)=>`<div class="phg">${l.map((p,i)=>`<button type="button" class="ph" data-ph="${i}" data-pz="${z}" aria-label="Agrandir la photo ${i+1}"><img src="${esc(phU(p))}" alt="Photo ${i+1}" loading="lazy">${p.principale?'<span class="pr">Illustration</span>':""}</button>`).join("")}</div>`;
+async function phLoad(sid){const {data,error}=await sb.from("photos").select("*").eq("site_id",sid).order("created_at");if(error)return{error};await phUrls(data||[]);return{data:data||[]}}
+async function phRender(o){if(!PH()||!$("phz"))return;PHC={o};const r=await phLoad(o.id);if(!$("phz"))return;
+ if(r.error){$("phz").innerHTML=`<p class="msg">${esc(errMsg(r.error))}</p>`;return}PHL=r.data;const il=phIllu(PHL);
+ $("phill").innerHTML=il?`<img class="illu" alt="Photo d'illustration du site" src="${esc(phU(il))}">`:"";
+ $("phz").innerHTML=(PHL.length?`<h3>Photos (${PHL.length})</h3>${phGrid(PHL,"o")}${canEd()?'<p class="meta">Ouvrez une photo pour la choisir comme illustration ou la supprimer.</p>':""}`:"")
+ +(canEd()&&PHL.length<PHN?`<label class="phadd">📷 Ajouter des photos<input type="file" id="phf" accept="image/*" multiple></label>`:"")+`<p class="msg" id="phm"></p>`}
+async function phCompress(file,max){let bmp;
+ try{bmp=await createImageBitmap(file,{imageOrientation:"from-image"})}catch(_){bmp=await new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);res(im)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("Format d'image non pris en charge (utilisez JPEG ou PNG)"))};im.src=u})}
+ const W0=bmp.width||bmp.naturalWidth,H0=bmp.height||bmp.naturalHeight;if(!W0||!H0)throw new Error("Image illisible");
+ const cv=document.createElement("canvas"),cx=cv.getContext("2d");let side=Math.min(max>1048576?3200:2048,Math.max(W0,H0)),q=.85;
+ for(let n=0;n<40;n++){const s=Math.min(1,side/Math.max(W0,H0)),w=Math.max(1,Math.round(W0*s)),h=Math.max(1,Math.round(H0*s));cv.width=w;cv.height=h;cx.fillStyle="#fff";cx.fillRect(0,0,w,h);cx.drawImage(bmp,0,0,w,h);
+  const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",q));if(!blob)throw new Error("Compression impossible sur cet appareil");
+  if(blob.size<=max){if(bmp.close)bmp.close();return{blob,w,h}}
+  if(q>.56)q=Math.round((q-.1)*100)/100;else{side=Math.round(side*.85);q=.8;if(side<400)break}}
+ if(bmp.close)bmp.close();throw new Error(`Impossible de réduire cette photo à ${phKo(max)} Ko`)}
+async function phPut(id,p,principale){const path=`s${id}/${crypto.randomUUID()}.jpg`;
+ try{const up=await sb.storage.from("photos").upload(path,p.blob,{contentType:"image/jpeg",upsert:false});if(up.error)throw up.error;
+  const ins=await sb.from("photos").insert({site_id:id,chemin:path,taille_octets:p.blob.size,largeur:p.w,hauteur:p.h,auteur_id:me.id,auteur:nm()}).select("id").single();
+  if(ins.error){await sb.from("photos_supprimees").insert({chemin:path});await phVider();throw ins.error}
+  if(principale){const r=await sb.rpc("photo_illustration",{p_id:ins.data.id});if(r.error)throw r.error}return null}catch(e){return errMsg(e)}}
+async function phSend(id,files,msg){const bad=[];let ok=0;
+ for(let i=0;i<files.length;i++){const f=files[i],pre=`Photo ${i+1}/${files.length} : `;
+  try{msg.textContent=pre+"compression…";const {blob,w,h}=await phCompress(f,PHMAX);msg.textContent=pre+"envoi…";
+   const r=await phPut(id,{blob,w,h},!PHL.length&&i===0);if(r)throw new Error(r);ok++}
+  catch(e){bad.push(`${f.name||"photo"} : ${errMsg(e)}`)}}
+ return{ok,bad}}
+async function phUpload(inp){const fs=[...inp.files];inp.value="";if(!fs.length||!PHC)return;const o=PHC.o,room=PHN-PHL.length,sel=fs.slice(0,Math.max(room,0));
+ const r=await phSend(o.id,sel,$("phm"));await phRender(o);const n=$("phm");if(!n)return;n.style.color=r.bad.length?"":"var(--ok)";
+ n.textContent=(r.ok?`${r.ok} photo(s) ajoutée(s). `:"")+(fs.length>sel.length?`${fs.length-sel.length} ignorée(s) (maximum ${PHN} par site). `:"")+r.bad.join(" · ")}
+// photos en attente dans la fenêtre de modification (envoyées à l'enregistrement du site)
+function phStageClear(){PHST.forEach(p=>URL.revokeObjectURL(p.url));PHST=[];phStageRender()}
+function phStageRender(){const z=$("ed_ph");if(!z)return;if(!PH()||!canEd()){z.innerHTML="";return}
+ z.innerHTML=(PHST.length?`<h3 style="margin:0">Photos à envoyer (${PHST.length})</h3><div class="phg">${PHST.map((p,i)=>`<div class="phw"><button type="button" class="ph" data-ph="${i}" data-pz="s" aria-label="Agrandir la photo ${i+1}"><img src="${p.url}" alt="Photo ${i+1}"></button><button type="button" class="ic phx" data-phx="${i}" title="Retirer cette photo" aria-label="Retirer la photo ${i+1}">${TRASH}</button></div>`).join("")}</div>
+  <label class="ck"><input type="checkbox" id="ed_pi"${ED_ONSITE||!ED_NPH?" checked":""}> Utiliser la première comme photo d'illustration du site</label>`:"")
+ +(PHST.length+ED_NPH<PHN?`<label class="phadd">📷 Prendre ou ajouter une photo<input type="file" id="edphf" accept="image/*" capture="environment"></label>`:`<p class="meta">Maximum ${PHN} photos par site.</p>`)+`<p class="msg" id="edphm"></p>`}
+async function phStagePick(inp){const fs=[...inp.files];inp.value="";if(!fs.length)return;const m=$("edphm");
+ for(const f of fs.slice(0,Math.max(0,PHN-ED_NPH-PHST.length))){if(m)m.textContent="Compression de la photo…";
+  try{const {blob,w,h}=await phCompress(f,PHMAX);PHST.push({blob,w,h,url:URL.createObjectURL(blob),name:f.name||"photo",taille_octets:blob.size,auteur:nm(),created_at:new Date().toISOString()})}catch(e){if(m)m.textContent=errMsg(e);return}}
+ phStageRender()}
+function phOpen(i,z){PHZ=z||"o";PHS=PHZ==="s"?PHST:PHL;PHI=i;phShow();$("dPh").showModal()}
+function phShow(){const p=PHS[PHI];if(!p)return;$("phimg").src=p.url||phU(p);$("phimg").alt=`Photo ${PHI+1} sur ${PHS.length}`;$("phinfo").textContent=`${PHZ==="s"?"Photo à envoyer":p.principale?"Photo d'illustration":"Photo"} ${PHI+1}/${PHS.length} · ${p.auteur||"—"} · ${tlTime(p.created_at)} · ${phKo(p.taille_octets)} Ko`;$("php").disabled=PHI===0;$("phn").disabled=PHI>=PHS.length-1;
+ $("phd").classList.toggle("hide",!(PHZ==="s"||(PHZ==="o"&&canEd()&&phCanDel(p))));$("phi").classList.toggle("hide",!(PHZ==="o"&&canEd()&&!p.principale))}
+$("php").onclick=()=>{if(PHI>0){PHI--;phShow()}};$("phn").onclick=()=>{if(PHI<PHS.length-1){PHI++;phShow()}};
+$("phi").onclick=async()=>{const p=PHS[PHI];const {error}=await sb.rpc("photo_illustration",{p_id:p.id});if(error){alert(errMsg(error));return}$("dPh").close();if(PHC)await phRender(PHC.o);render()};
+$("phd").onclick=async()=>{const p=PHS[PHI];if(PHZ==="s"){if(p){URL.revokeObjectURL(p.url);PHST.splice(PHI,1)}$("dPh").close();phStageRender();return}
+ if(!PHC||!p||!confirm("Supprimer définitivement cette photo ?"))return;const {data,error}=await sb.from("photos").delete().eq("id",p.id).select("id");
+ if(error){alert(errMsg(error));return}if(!data||!data.length){alert("Suppression non autorisée.");return}await phVider();$("dPh").close();await phRender(PHC.o)};
+async function phVider(){if(!PH())return;try{for(let g=0;g<20;g++){const {data}=await sb.from("photos_supprimees").select("chemin").limit(100);if(!data||!data.length)return;const ch=data.map(x=>x.chemin),r=await sb.storage.from("photos").remove(ch);if(r.error)return;await sb.from("photos_supprimees").delete().in("chemin",ch)}}catch(_){}}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-ph]");if(b){phOpen(+b.dataset.ph,b.dataset.pz);return}const x=e.target.closest("[data-phx]");if(x){const i=+x.dataset.phx;URL.revokeObjectURL(PHST[i].url);PHST.splice(i,1);phStageRender()}});
+document.addEventListener("change",e=>{if(e.target.id==="phf")phUpload(e.target);else if(e.target.id==="edphf")phStagePick(e.target)});
+$("phko").oninput=()=>{const k=+$("phko").value;$("phinfo2").textContent=k>0?`= ${(k*1024).toLocaleString("fr-FR")} octets`:""};
+$("phsave").onclick=async()=>{const k=Math.round(+$("phko").value),m=$("phmsg");m.style.color="";
+ if(!(k>=50&&k<=2048)){m.textContent="Indiquez une valeur entre 50 et 2 048 Ko.";return}
+ const {error}=await sb.from("parametres").upsert({cle:"photo_max_octets",valeur:String(k*1024)});if(error){m.textContent=errMsg(error);return}
+ PHMAX=k*1024;m.style.color="var(--ok)";m.textContent=`Enregistré : ${k} Ko par photo. S'applique aux prochaines photos.`};
+
+// ===== DÉMARRAGE =====
+async function start(){
+ const {data}=await sb.auth.getSession(); if(!data.session)return;if(INVITE)$("dPw").showModal();
+ const p=await sb.from("profiles").select("*").eq("id",data.session.user.id).single(); me=p.data;if(p.error||!me){alert((p.error&&/permission denied|schema cache/i.test(p.error.message||"")?"Accès refusé à la base de données : les droits d'accès aux tables ne sont pas configurés (exécuter le script SQL complet). ":"")+"Profil introuvable : contactez l'administrateur.");await sb.auth.signOut();return}
+ $("login").classList.add("hide");$("app").classList.remove("hide");$("hd").classList.remove("hide");
+ $("who").textContent=`${me.prenom||""} ${me.nom||""} · ${ROLES[me.role]||me.role}`;
+ $("adm").classList.toggle("hide",!staff());document.body.classList.toggle("nadm",me.role!=="admin");
+ if(!me.actif){$("pending").classList.remove("hide");return}sb.rpc("marquer_connexion").then(()=>{},()=>{});
+ $("tabs").classList.remove("hide");$("flt").classList.remove("hide");$("new").classList.toggle("hide",!canEd());
+ await phInit();await load();
+ const h=location.hash.match(/^#site-(\d+)$/);if(h)openFi(+h[1]);
+}
+async function load(){
+ const s=await allRows("sites","nom");if(s.error){alert("Erreur de chargement : "+errMsg(s.error));return}sites=s.data;
+ if(PH()){const ph=await sb.from("photos").select("site_id").order("site_id");NPH={};(ph.data||[]).forEach(x=>NPH[x.site_id]=(NPH[x.site_id]||0)+1)}
+ fillFilters();render();
+}
+let NPH={};
+$("rfr").onclick=load;
+
+// ===== FILTRES, LISTE, CARTE =====
+function fillFilters(){const keep=["f_p","f_c","f_s","f_m"].map(i=>$(i).value);
+ $("f_p").innerHTML=opts(SPROP,"Ville et Métropole");$("f_c").innerHTML=opts(SCAT,"Toutes");$("f_s").innerHTML=opts(SSEC,"Tous")+'<option value="-">Sans secteur</option>';
+ const com=[...new Set(sites.map(s=>s.commune).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
+ $("f_m").innerHTML='<option value="">Toutes</option>'+com.map(c=>`<option>${esc(c)}</option>`).join("");
+ $("dlCom").innerHTML=com.map(c=>`<option value="${esc(c)}">`).join("");
+ $("dlFct").innerHTML=[...new Set(sites.map(s=>s.fonction_comptable).filter(x=>x!=null))].sort().map(c=>`<option value="${esc(c)}">`).join("");
+ ["f_p","f_c","f_s","f_m"].forEach((i,n)=>$(i).value=keep[n])}
+["f_q","f_p","f_c","f_s","f_m","f_v"].forEach(i=>$(i).addEventListener("input",render));
+function filtered(){const q=norm($("f_q").value),p=$("f_p").value,c=$("f_c").value,se=$("f_s").value,co=$("f_m").value,v=$("f_v").value;
+ let r=sites.filter(s=>s.actif!==false||staff()).filter(s=>(!p||s.proprietaire===p)&&(!c||s.categorie_site===c)&&(!se||(se==="-"?!s.secteur:s.secteur===se))&&(!co||s.commune===co)
+  &&(!v||(v==="oui"?!!s.verifie_le:v==="non"?!s.verifie_le:!hasGeo(s)))
+  &&(!q||norm([s.nom,s.code,s.adresse,s.commune,SCAT[s.categorie_site]].join(" ")).includes(q)));
+ r.forEach(s=>s._d=POS&&hasGeo(s)?km(POS,[+s.latitude,+s.longitude]):Infinity);
+ const k=SORT.k,d=SORT.d,val=s=>k==="dist"?s._d:k==="cat"?SCAT[s.categorie_site]||"":k==="verif"?s.verifie_le||"":String(s[k]??"");
+ return r.sort((a,b)=>{const x=val(a),y=val(b);return (typeof x==="number"?x-y:String(x).localeCompare(String(y),"fr",{numeric:true}))*d})}
+const COLS=[["code","Code"],["nom","Site"],["proprietaire","Propriétaire"],["cat","Catégorie"],["secteur","Secteur"],["commune","Commune"],["fct","Fonction / sous-fonction",1],["gps","GPS",1],["verif","Vérifié sur place"],["ph","Photos",1]];
+function render(){if(!me)return;const LS=filtered();
+ $("f_n").textContent=`${LS.length} / ${sites.length} site(s)`;
+ const cols=POS?[...COLS,["dist","Distance"]]:COLS;
+ $("lhr").innerHTML=cols.map(([k,l,ns])=>ns?`<th>${l}</th>`:`<th aria-sort="${SORT.k===k?(SORT.d>0?"ascending":"descending"):"none"}"><button class="hb" data-s="${k}">${l}${SORT.k===k?(SORT.d>0?" ▲":" ▼"):""}</button></th>`).join("");
+ $("lrows").innerHTML=LS.map(s=>`<tr class="c${s.actif===false?" off":""}" data-id="${s.id}">
+  <td class="nw" data-k="code">${esc(s.code||"")}</td><td data-k="nom"><span class="dot" style="background:${colOf(s)}"></span><b>${esc(s.nom)}</b>${s.actif===false?" (désactivé)":""}</td>
+  <td data-k="prop">${esc(SPROP[s.proprietaire]||"")}</td><td data-k="cat">${esc(SCAT[s.categorie_site]||"")}</td><td data-k="sec">${esc(SSEC[s.secteur]||"")}</td><td data-k="com">${esc(s.commune||"")}</td>
+  <td class="nw" data-k="fct">${s.fonction_comptable!=null?esc(s.fonction_comptable)+" / "+esc(s.sous_fonction??"—"):"—"}</td>
+  <td class="nw" data-k="gps">${hasGeo(s)?`<span class="on">✓</span>${s.gps_precision?` ±${s.gps_precision} m`:""}`:'<span class="off">À relever</span>'}</td>
+  <td class="nw" data-k="verif">${s.verifie_le?dDay(s.verifie_le):'<span class="s-att">À vérifier</span>'}</td><td data-k="ph">${NPH[s.id]||""}</td>
+  ${POS?`<td class="nw" data-k="dist">${isFinite(s._d)?s._d.toFixed(1).replace(".",",")+" km":""}</td>`:""}</tr>`).join("");
+ $("lempty").classList.toggle("hide",!!LS.length);
+ $("lv").classList.toggle("hide",tab!=="l"||!$("ad").classList.contains("hide"));$("mv").classList.toggle("hide",tab!=="m"||!$("ad").classList.contains("hide"));
+ if(tab==="m")drawMap(LS)}
+$("lhr").onclick=e=>{const b=e.target.closest("[data-s]");if(!b)return;const k=b.dataset.s;SORT=SORT.k===k?{k,d:-SORT.d}:{k,d:1};render()};
+$("lrows").onclick=e=>{const r=e.target.closest("tr[data-id]");if(r)openFi(+r.dataset.id)};
+function setTab(t){tab=t;$("ad").classList.add("hide");$("flt").classList.remove("hide");$("tabl").classList.toggle("on",t==="l");$("tabm").classList.toggle("on",t==="m");render();if(t==="m"&&MAP)setTimeout(()=>MAP.invalidateSize(),50)}
+$("tabl").onclick=()=>setTab("l");$("tabm").onclick=()=>setTab("m");
+$("leg").innerHTML=Object.entries(SCAT).map(([k,v])=>`<span><span class="dot" style="background:${CCOL[k]}"></span>${v}</span>`).join("")+`<span><span class="dot" style="background:${CMET}"></span>Métropole</span>`;
+// carte : Leaflet (lib/leaflet), fonds OpenStreetMap et photo aérienne IGN
+let MAP=null,MLAY=null,MEMK=null,FIT=false;
+const LOK=()=>typeof L!=="undefined"&&L.map;
+const pinIcon=(c,big)=>L.divIcon({className:"",iconSize:big?[28,28]:[22,22],iconAnchor:big?[14,28]:[11,22],popupAnchor:[0,-20],html:`<div class="pin" style="background:${c}${big?";width:28px;height:28px":""}"></div>`});
+function fonds(m){const plan=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
+ const ortho=L.tileLayer("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",{maxZoom:19,attribution:"© IGN"});
+ L.control.layers({"Plan":plan,"Photo aérienne (IGN)":ortho}).addTo(m)}
+function drawMap(list){if(!LOK()){$("map").innerHTML='<div class="nomap">La carte n\'est pas disponible : déposez la bibliothèque Leaflet dans le dossier <b>lib/leaflet/</b> (voir LISEZ-MOI.txt).</div>';return}
+ if(!MAP){MAP=L.map("map").setView(CENTRE,ZOOM);fonds(MAP);MLAY=L.layerGroup().addTo(MAP);
+  MAP.on("popupopen",e=>{const b=e.popup.getElement().querySelector("[data-fi]");if(b)b.onclick=()=>openFi(+b.dataset.fi)})}
+ MLAY.clearLayers();const g=[];
+ list.filter(hasGeo).forEach(s=>{const ll=[+s.latitude,+s.longitude];g.push(ll);
+  L.marker(ll,{icon:pinIcon(colOf(s)),title:s.nom}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`).addTo(MLAY)});
+ setTimeout(()=>MAP.invalidateSize(),30);if(!FIT&&g.length){FIT=true;MAP.fitBounds(g,{padding:[30,30],maxZoom:15})}}
+$("near").onclick=()=>{if(!navigator.geolocation){alert("Géolocalisation indisponible sur cet appareil.");return}$("f_n").textContent="Recherche de votre position…";
+ navigator.geolocation.getCurrentPosition(p=>{POS=[p.coords.latitude,p.coords.longitude];SORT={k:"dist",d:1};render();
+  if(LOK()&&MAP){if(MEMK)MAP.removeLayer(MEMK);MEMK=L.circleMarker(POS,{radius:8,color:"#fff",weight:3,fillColor:"#0d5c63",fillOpacity:1}).addTo(MAP).bindTooltip("Vous êtes ici");MAP.setView(POS,14)}},
+  ()=>{alert("Position refusée ou introuvable. Autorisez la localisation pour ce site dans le navigateur.");render()},{enableHighAccuracy:true,timeout:15000})};
+
+// ===== FICHE D'UN SITE =====
+let CUR=null;
+function openFi(id){const s=sites.find(x=>x.id===id);if(!s)return;CUR=s;history.replaceState(null,"","#site-"+s.id);
+ const row=(k,v)=>v!=null&&v!==""?`<dt>${k}</dt><dd>${esc(v)}</dd>`:"";
+ const dest=hasGeo(s)?`${+s.latitude},${+s.longitude}`:encodeURIComponent([s.adresse,s.code_postal,s.commune].filter(Boolean).join(" "));
+ $("fbody").innerHTML=`<button type="button" class="sec ic xc" id="fiX" title="Fermer" aria-label="Fermer">✕</button>
+  <div class="dh"><div><h2 style="padding-right:38px">${esc(s.nom)}</h2><p class="meta" style="margin-top:2px"><span class="dot" style="background:${colOf(s)}"></span>${esc([SPROP[s.proprietaire],SCAT[s.categorie_site],s.secteur?"Secteur "+SSEC[s.secteur]:""].filter(Boolean).join(" · "))}${s.actif===false?' · <span class="off">désactivé</span>':""}</p></div></div>
+  <div id="phill"></div>
+  <div class="verif${s.verifie_le?"":" no"}">${s.verifie_le?`Vérifié sur place le <b>${dDay(s.verifie_le)}</b>${s.verifie_par_nom?" par "+esc(s.verifie_par_nom):""}`:"<b>Jamais vérifié sur place.</b>"}</div>
+  <dl class="fi">${row("Code",s.code)}${row("Adresse",[s.adresse,[s.code_postal,s.commune].filter(Boolean).join(" ")].filter(Boolean).join(", "))}
+  ${row("Coordonnées GPS",hasGeo(s)?`${(+s.latitude).toFixed(6)}, ${(+s.longitude).toFixed(6)}${s.gps_precision?` (±${s.gps_precision} m${s.gps_releve_le?", relevé le "+dDay(s.gps_releve_le):""})`:""}`:"")}
+  ${row("Fonction comptable",s.fonction_comptable)}${row("Sous-fonction",s.sous_fonction)}${row("Contact / gardien",s.contact_nom)}${row("Téléphone",s.contact_tel)}${row("Accès",s.acces)}${row("Notes",s.notes)}
+  ${row("Dernière modification",s.updated_at?tlTime(s.updated_at)+(s.maj_par_nom?" par "+s.maj_par_nom:""):"")}</dl>
+  ${hasGeo(s)?"":'<p class="meta off">Ce site n\'est pas encore localisé.</p>'}
+  ${PH()?'<div id="phz"></div>':""}
+  <div class="btns">${canEd()?'<button class="cta" id="fiS">📍 Mettre à jour sur place</button><button id="fiE">Modifier</button>':canCpt()?'<button id="fiE">Modifier l\'imputation comptable</button>':""}
+  <a class="btn sec" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${dest}">Itinéraire</a>
+  ${hasGeo(s)?`<a class="btn sec" target="_blank" rel="noopener noreferrer" href="https://waze.com/ul?ll=${dest}&navigate=yes">Waze</a><button class="sec" id="fiC">Copier le lien de la fiche</button>`:""}</div>`;
+ $("fiX").onclick=()=>$("dFi").close();
+ if($("fiS"))$("fiS").onclick=()=>openEd(s,true);if($("fiE"))$("fiE").onclick=()=>openEd(s,false);
+ if($("fiC"))$("fiC").onclick=()=>navigator.clipboard.writeText(location.href).then(()=>{$("fiC").textContent="Lien copié"},()=>prompt("Lien de la fiche :",location.href));
+ if(!$("dFi").open)$("dFi").showModal();phRender(s)}
+$("dFi").addEventListener("close",()=>{CUR=null;history.replaceState(null,"",location.pathname+location.search)});
+
+// ===== CRÉATION / MODIFICATION (relevé GPS du smartphone, photos) =====
+let ED_S=null,ED_ONSITE=false,ED_NPH=0,GPSW=null,GPST=null,MAPE=null,MKE=null,ED_ACC=null;
+$("ed_p").innerHTML=opts(SPROP,"—");$("ed_c").innerHTML=opts(SCAT,"—");$("ed_s").innerHTML=opts(SSEC,"—");
+const ED_F={ed_n:"nom",ed_cd:"code",ed_p:"proprietaire",ed_c:"categorie_site",ed_s:"secteur",ed_a:"adresse",ed_cp:"code_postal",ed_v:"commune",ed_f:"fonction_comptable",ed_sf:"sous_fonction",ed_cn:"contact_nom",ed_ct:"contact_tel",ed_ac:"acces",ed_no:"notes",ed_la:"latitude",ed_lo:"longitude"};
+function openEd(s,onSite){ED_S=s;ED_ONSITE=!!onSite;ED_NPH=s?(NPH[s.id]||0):0;ED_ACC=s?s.gps_precision:null;$("fEd").reset();$("edmsg").textContent="";$("ed_ok").disabled=false;
+ $("edT").textContent=onSite?"Mise à jour sur place":s?"Modifier le site":"Nouveau site";
+ for(const id in ED_F)$(id).value=s&&s[ED_F[id]]!=null?s[ED_F[id]]:"";if(!s)$("ed_p").value="ville";
+ $("ed_vf").checked=!!onSite;$("ed_ax").classList.toggle("hide",!s||!staff());$("ed_act").checked=!s||s.actif!==false;
+ const cptOnly=!canEd();for(const id in ED_F)$(id).disabled=cptOnly&&!["ed_f","ed_sf"].includes(id);
+ document.querySelector("#dEd .gps").classList.toggle("hide",cptOnly);$("ed_vf").closest("label").classList.toggle("hide",cptOnly);
+ $("ed_gm").textContent="Placez-vous devant l'entrée principale, à l'extérieur, pour une bonne précision.";
+ phStageClear();if($("dFi").open)$("dFi").close();$("dEd").showModal();if(!cptOnly){mapEInit();edMk()}
+ if(onSite)gpsStart()}
+function mapEInit(){if(!LOK()){$("mapE").innerHTML='<div class="nomap">Carte indisponible (bibliothèque Leaflet absente).</div>';return}
+ if(!MAPE){MAPE=L.map("mapE").setView(CENTRE,ZOOM);fonds(MAPE);MAPE.on("click",e=>setLL(e.latlng.lat,e.latlng.lng,null))}setTimeout(()=>MAPE.invalidateSize(),60)}
+function edLL(){const la=parseFloat(String($("ed_la").value).replace(",",".")),lo=parseFloat(String($("ed_lo").value).replace(",","."));return isNaN(la)||isNaN(lo)?null:[la,lo]}
+function edMk(){if(!MAPE)return;const ll=edLL();if(!ll){if(MKE){MAPE.removeLayer(MKE);MKE=null}MAPE.setView(CENTRE,ZOOM);return}
+ if(!MKE){MKE=L.marker(ll,{draggable:true,icon:pinIcon("#b4461f",true)}).addTo(MAPE);MKE.on("dragend",e=>{const p=e.target.getLatLng();setLL(p.lat,p.lng,null,true)})}else MKE.setLatLng(ll);MAPE.setView(ll,Math.max(MAPE.getZoom(),17))}
+function setLL(la,lo,acc,keepView){$("ed_la").value=la.toFixed(6);$("ed_lo").value=lo.toFixed(6);ED_ACC=acc==null?null:Math.round(acc);if(!keepView)edMk()}
+$("ed_la").oninput=$("ed_lo").oninput=()=>{ED_ACC=null;edMk()};
+$("ed_gps").onclick=()=>GPSW===null?gpsStart():gpsStop(true);
+function gpsStart(){if(!navigator.geolocation){$("ed_gm").textContent="Géolocalisation indisponible sur cet appareil.";return}
+ let best=null;$("ed_gps").textContent="⏹ Arrêter et garder cette position";$("ed_gm").textContent="Recherche de la position…";
+ GPSW=navigator.geolocation.watchPosition(p=>{const c=p.coords;if(best&&c.accuracy>=best.accuracy)return;best=c;setLL(c.latitude,c.longitude,c.accuracy);
+  const a=Math.round(c.accuracy),cl=a<=15?"good":a>50?"bad":"";
+  $("ed_gm").innerHTML=`<span class="acc ${cl}">Précision ±${a} m</span>${a>50?" : faible, sortez du bâtiment ou patientez quelques secondes.":a<=15?" : bonne.":" : affinage en cours…"}`;if(a<=8)gpsStop(true)},
+  err=>{gpsStop(false);$("ed_gm").innerHTML=`<span class="acc bad">Position indisponible</span> (${esc(err.message)}). Vérifiez que la localisation est autorisée pour ce site dans le navigateur (HTTPS obligatoire).`},
+  {enableHighAccuracy:true,maximumAge:0,timeout:30000});GPST=setTimeout(()=>gpsStop(true),20000)}
+function gpsStop(keep){if(GPSW!==null)navigator.geolocation.clearWatch(GPSW);GPSW=null;clearTimeout(GPST);$("ed_gps").textContent="📍 Relever ma position actuelle";
+ if(keep&&edLL()&&ED_ACC!=null)$("ed_gm").innerHTML+=" Position retenue : pensez à « Enregistrer »."}
+$("dEd").addEventListener("close",()=>{gpsStop(false);phStageClear()});
+async function geocode(q){if(!q||q.length<4)return null;try{const r=await fetch("https://api-adresse.data.gouv.fr/search/?limit=1&q="+encodeURIComponent(q));const j=await r.json();const f=j.features&&j.features[0];return f&&f.properties.score>.4?[f.geometry.coordinates[1],f.geometry.coordinates[0]]:null}catch(_){return null}}
+$("ed_geo").onclick=async()=>{const r=await geocode([$("ed_a").value,$("ed_cp").value,$("ed_v").value].filter(Boolean).join(" "));if(r){setLL(r[0],r[1],null);$("ed_gm").textContent="Position calculée depuis l'adresse : vérifiez-la sur la carte (c'est l'adresse, pas forcément l'entrée du site)."}else $("ed_gm").textContent="Adresse introuvable : complétez l'adresse, la commune ou placez le repère sur la carte."};
+$("fEd").onsubmit=async e=>{e.preventDefault();const m=$("edmsg");m.style.color="";const p={},num=v=>{v=String(v).trim().replace(",",".");return v===""?null:+v};
+ for(const id in ED_F){const v=String($(id).value).trim();p[ED_F[id]]=v===""?null:v}
+ ["latitude","longitude"].forEach(k=>p[k]=num(p[k]??""));["fonction_comptable","sous_fonction"].forEach(k=>p[k]=p[k]==null?null:parseInt(p[k],10));
+ if(!canEd()){const q={fonction_comptable:p.fonction_comptable,sous_fonction:p.sous_fonction};for(const k in p)delete p[k];Object.assign(p,q)}
+ else{if(!p.nom||!p.proprietaire||!p.categorie_site){m.textContent="Renseignez le nom, le propriétaire et la catégorie.";return}
+  if((p.latitude==null)!==(p.longitude==null)||(p.latitude!=null&&(Math.abs(p.latitude)>90||Math.abs(p.longitude)>180))){m.textContent="Coordonnées GPS incomplètes ou invalides.";return}
+  const old=ED_S||{};if(p.latitude!==(old.latitude??null)||p.longitude!==(old.longitude??null)||ED_ACC!==(old.gps_precision??null)){p.gps_precision=ED_ACC;p.gps_releve_le=p.latitude!=null?new Date().toISOString():null}
+  if($("ed_vf").checked){p.verifie_le=new Date().toISOString();p.verifie_par=me.id;p.verifie_par_nom=nm()}
+  if(ED_S&&staff())p.actif=$("ed_act").checked}
+ p.maj_par=me.id;p.maj_par_nom=nm();
+ $("ed_ok").disabled=true;m.textContent="Enregistrement…";gpsStop(false);
+ const {data,error}=await (ED_S?sb.from("sites").update(p).eq("id",ED_S.id).select().single():sb.from("sites").insert(p).select().single());
+ if(error){$("ed_ok").disabled=false;m.textContent="Enregistrement impossible : "+errMsg(error);return}
+ if(PH()&&PHST.length){const il=$("ed_pi")&&$("ed_pi").checked,bad=[];for(let i=0;i<PHST.length;i++){m.textContent=`Envoi des photos ${i+1}/${PHST.length}…`;const r=await phPut(data.id,PHST[i],il&&i===0);if(r)bad.push(`${PHST[i].name} : ${r}`)}
+  if(bad.length)alert("Le site est enregistré, mais des photos n'ont pas pu être ajoutées :\n"+bad.join("\n")+"\nVous pourrez les ajouter depuis la fiche du site.")}
+ $("dEd").close();await load();openFi(data.id)};
+$("new").onclick=()=>openEd(null,false);
+
+// ===== EXPORT / IMPORT CSV =====
+const CSVF=["code","nom","proprietaire","categorie_site","secteur","adresse","code_postal","commune","latitude","longitude","gps_precision","fonction_comptable","sous_fonction","contact_nom","contact_tel","acces","notes","verifie_le","verifie_par_nom","actif"];
+const CSVH={categorie_site:"categorie",verifie_par_nom:"verifie_par"};
+$("xcsv").onclick=()=>{const q=v=>{v=v==null?"":String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const csv="﻿"+[CSVF.map(f=>CSVH[f]||f).join(";"),...filtered().map(s=>CSVF.map(f=>q(f==="verifie_le"&&s[f]?dDay(s[f]):s[f])).join(";"))].join("\r\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`inventaire_sites_${today()}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3)};
+function parseCSV(txt){txt=txt.replace(/^﻿/,"");const l0=txt.split(/\r?\n/)[0]||"",sep=(l0.match(/;/g)||[]).length>=(l0.match(/,/g)||[]).length?";":",",rows=[];let row=[],cur="",qt=false;
+ for(let i=0;i<txt.length;i++){const c=txt[i];if(qt){if(c==='"'){if(txt[i+1]==='"'){cur+='"';i++}else qt=false}else cur+=c}else if(c==='"')qt=true;else if(c===sep){row.push(cur);cur=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&txt[i+1]==="\n")i++;row.push(cur);rows.push(row);row=[];cur=""}else cur+=c}
+ if(cur||row.length){row.push(cur);rows.push(row)}const head=(rows.shift()||[]).map(h=>norm(h));
+ return rows.filter(r=>r.some(v=>v.trim())).map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]??"").trim()])))}
+const CATN={gymnase:"gymnase","salle de sports":"salle_sports","salle de sport":"salle_sports",salle_sports:"salle_sports",stade:"stade",stades:"stade",peps:"peps",boulodrome:"boulodrome",autre:"autre",autres:"autre"};
+$("imf").onchange=async e=>{const f=e.target.files[0],m=$("immsg");e.target.value="";if(!f)return;m.style.color="";
+ const rows=parseCSV(await f.text());let ins=0,upd=0;const bad=[];
+ for(let i=0;i<rows.length;i++){const r=rows[i];m.textContent=`Ligne ${i+1}/${rows.length}…`;const p={};
+  ["code","nom","adresse","code_postal","commune","contact_nom","contact_tel","acces","notes"].forEach(k=>{if(r[k])p[k]=r[k]});
+  if(r.proprietaire){const v=norm(r.proprietaire);p.proprietaire=v.startsWith("metro")?"metropole":v.startsWith("ville")?"ville":null;if(!p.proprietaire){bad.push(`ligne ${i+2} : propriétaire « ${r.proprietaire} » inconnu`);continue}}
+  if(r.categorie){p.categorie_site=CATN[norm(r.categorie)];if(!p.categorie_site){bad.push(`ligne ${i+2} : catégorie « ${r.categorie} » inconnue`);continue}}
+  if(r.secteur){const v=norm(r.secteur);p.secteur=v==="est"?"est":v==="ouest"?"ouest":null}
+  if(r.latitude&&r.longitude){p.latitude=+r.latitude.replace(",",".");p.longitude=+r.longitude.replace(",",".");if(isNaN(p.latitude)||isNaN(p.longitude)){bad.push(`ligne ${i+2} : coordonnées invalides`);continue}}
+  if(r.fonction_comptable)p.fonction_comptable=parseInt(r.fonction_comptable,10);if(r.sous_fonction)p.sous_fonction=parseInt(r.sous_fonction,10);
+  const ex=p.code&&sites.find(s=>s.code===p.code);p.maj_par=me.id;p.maj_par_nom=nm();
+  if(!ex&&(!p.nom||!p.proprietaire||!p.categorie_site)){bad.push(`ligne ${i+2} : nom, propriétaire et catégorie obligatoires pour un nouveau site`);continue}
+  const {data,error}=await (ex?sb.from("sites").update(p).eq("id",ex.id).select().single():sb.from("sites").insert(p).select().single());
+  if(error)bad.push(`ligne ${i+2} : ${errMsg(error)}`);else{ex?upd++:ins++;if(!ex)sites.push(data)}}
+ m.style.color=bad.length?"":"var(--ok)";m.innerHTML=`${ins} site(s) créé(s), ${upd} mis à jour.`+(bad.length?`<br>${bad.length} ligne(s) rejetée(s) : ${bad.slice(0,15).map(esc).join(" · ")}${bad.length>15?" …":""}`:"");await load()};
+$("imgeo").onclick=async()=>{const m=$("immsg"),todo=sites.filter(s=>!hasGeo(s)&&(s.adresse||s.commune));let ok=0;m.style.color="";if(!todo.length){m.textContent="Tous les sites ayant une adresse sont déjà localisés.";return}
+ for(let i=0;i<todo.length;i++){const s=todo[i];m.textContent=`Géocodage ${i+1}/${todo.length}…`;const r=await geocode([s.adresse,s.code_postal,s.commune].filter(Boolean).join(" "));
+  if(r){const {error}=await sb.from("sites").update({latitude:r[0],longitude:r[1],gps_precision:null,gps_releve_le:null,maj_par:me.id,maj_par_nom:nm()}).eq("id",s.id);if(!error)ok++}await new Promise(z=>setTimeout(z,120))}
+ m.style.color="var(--ok)";m.textContent=`${ok} site(s) localisé(s) sur ${todo.length} à partir de l'adresse. Ces positions sont approximatives : elles seront à confirmer lors des visites sur place.`;await load()};
+
+// ===== PARAMÈTRES (admin et responsable de service) =====
+$("adm").onclick=()=>{const op=$("ad").classList.toggle("hide");$("flt").classList.toggle("hide",!op);$("adm").title=op?"Paramètres":"Retour à l'inventaire";render();if(!op)loadAdmin()};
+async function loadAdmin(){if(me.role!=="admin")return;
+ const [dc,pr]=await Promise.all([sb.from("demandes_compte").select("*").order("created_at",{ascending:false}),sb.from("profiles").select("*").order("created_at",{ascending:false})]);
+ const pm=Object.fromEntries((pr.data||[]).map(u=>[(u.email||"").toLowerCase(),u]));
+ const cpt=d=>{if(d.statut==="refusee")return "—";const u=pm[d.email.toLowerCase()];return !u?`<span class="off">Pas de compte</span>`:u.premiere_connexion_at?`<span class="on">Connecté (${dDay(u.premiere_connexion_at)})</span>`:`<span class="s-att">Compte créé, jamais connecté</span>`};
+ $("drows").innerHTML=(dc.data||[]).map(d=>{const a=d.statut==="en_attente";return `<tr><td>${esc(d.prenom)} ${esc(d.nom)}</td><td>${esc(d.societe)} – ${esc(d.fonction)}</td><td>${esc(d.email)}</td><td>${cpt(d)}</td>
+  <td>${a?`<select data-d="${d.id}" aria-label="Rôle à attribuer"><option value="">— Choisir un rôle —</option>${opts(ROLES)}</select>`:(d.statut==="approuvee"?"Approuvée : "+esc(ROLES[d.role_prevu]||d.role_prevu):"Refusée")}</td>
+  <td>${a?`<button data-d="${d.id}" data-a="approuvee" data-e="${esc(d.email)}">Approuver</button> <button class="sec" data-d="${d.id}" data-a="refusee">Refuser</button>`:""} <button class="sec ic" data-d="${d.id}" data-a="suppr" title="Supprimer cette demande" aria-label="Supprimer cette demande">${TRASH}</button></td></tr>`}).join("")||`<tr><td colspan="6" class="empty">Aucune demande de compte.</td></tr>`;
+ $("urows").innerHTML=(pr.data||[]).map(u=>`<tr><td>${esc(u.prenom)} ${esc(u.nom)}</td><td>${esc(u.societe)} – ${esc(u.fonction)}</td><td>${esc(u.email)}</td>
+  <td><select data-u="${u.id}" data-f="role" aria-label="Rôle">${opts(ROLES)}</select></td><td>${u.derniere_connexion?tlTime(u.derniere_connexion):"—"}</td>
+  <td><button class="${u.actif?"sec":""}" data-u="${u.id}" data-v="${!u.actif}" title="${u.actif?"Cliquer pour désactiver ce compte":"Cliquer pour activer ce compte"}">${u.actif?"Actif":"Inactif"}</button></td></tr>`).join("");
+ (pr.data||[]).forEach(u=>{const s=document.querySelector(`select[data-u="${u.id}"]`);if(s)s.value=u.role});loadAudit()}
+async function adm(p){const {error}=await p;$("amsg").textContent=error?"Action impossible : "+errMsg(error):"";if(error)alert("Action impossible : "+errMsg(error));loadAdmin()}
+$("urows").onchange=e=>{const t=e.target;if(t.dataset.f==="role")adm(sb.from("profiles").update({role:t.value}).eq("id",t.dataset.u))};
+$("urows").onclick=e=>{const b=e.target.closest("button");if(b&&b.dataset.u)adm(sb.from("profiles").update({actif:b.dataset.v==="true"}).eq("id",b.dataset.u))};
+$("drows").onclick=async e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.a==="suppr"){if(!confirm("Supprimer cette demande ? Le compte éventuellement déjà créé n'est pas touché."))return;
+  const {error}=await sb.from("demandes_compte").delete().eq("id",b.dataset.d);$("cmsg").style.color=error?"":"var(--ok)";$("cmsg").textContent=error?"Suppression impossible : "+errMsg(error):"Demande supprimée.";loadAdmin();return}
+ const sel=document.querySelector(`select[data-d="${b.dataset.d}"]`);
+ if(b.dataset.a==="approuvee"&&!sel.value){$("cmsg").style.color="";$("cmsg").textContent="Attribuez d'abord un rôle à cette personne avant d'approuver sa demande.";sel.focus();return}
+ const {error}=await sb.from("demandes_compte").update({statut:b.dataset.a,role_prevu:sel?sel.value||"superviseur":"superviseur"}).eq("id",b.dataset.d);
+ $("cmsg").style.color=error?"":"var(--ok)";$("cmsg").textContent=error?"Action impossible : "+errMsg(error):(b.dataset.a==="approuvee"?`Demande approuvée. Invitez maintenant ${b.dataset.e} dans Supabase (Authentication > Users > Invite user) : son compte sera créé avec ce rôle.`:"Demande refusée.");loadAdmin()};
+const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB={sites:"Site",photos:"Photo",profiles:"Utilisateur"};
+async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
+ $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
+$("abtn").onclick=$("afl").onchange=loadAudit;
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.0.0",environnement:ENV,date:new Date().toISOString()};
+ try{for(const t of ["profiles","demandes_compte","sites","parametres",...(PH()?["photos"]:[]),"audit_log"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
+  m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};
+
+// fermeture des fenêtres en cliquant à côté (sauf saisie en cours)
+document.querySelectorAll("dialog").forEach(d=>{if(d.id==="dPw"||d.id==="dEd")return;d.addEventListener("click",e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()})});
+// page de saisie installable sur l'écran d'accueil du téléphone
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+$("boot").remove();appliquerEnv();start();

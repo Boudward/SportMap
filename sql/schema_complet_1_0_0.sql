@@ -1,0 +1,246 @@
+-- =====================================================================================
+-- INVENTAIRE DES SITES – schéma complet 1.0.0 (28/11/2026)
+-- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
+-- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
+-- audit_log, fonction marquer_connexion, bucket privé « photos ».
+-- Ne sert pas à mettre à jour une base en service.
+-- =====================================================================================
+
+-- ---------- Profils et demandes de compte ----------
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text, prenom text, nom text, societe text, fonction text,
+  role text not null default 'superviseur'
+       check (role in ('admin','responsable_service','referent_technique','referent_comptable','referent_marche','superviseur')),
+  actif boolean not null default false,
+  premiere_connexion_at timestamptz,
+  derniere_connexion timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create table public.demandes_compte (
+  id bigint generated always as identity primary key,
+  nom text not null, prenom text not null, societe text, fonction text,
+  email text not null,
+  statut text not null default 'en_attente' check (statut in ('en_attente','approuvee','refusee')),
+  role_prevu text,
+  created_at timestamptz not null default now()
+);
+
+-- Rôle de l'utilisateur connecté (null si compte inactif ou inexistant)
+create or replace function public.mon_role() returns text
+language sql stable security definer set search_path = public as $$
+  select role from public.profiles where id = auth.uid() and actif
+$$;
+create or replace function public.est_admin()   returns boolean language sql stable as $$ select coalesce(public.mon_role() = 'admin', false) $$;
+create or replace function public.est_staff()   returns boolean language sql stable as $$ select coalesce(public.mon_role() in ('admin','responsable_service'), false) $$;
+create or replace function public.est_editeur() returns boolean language sql stable as $$ select coalesce(public.mon_role() in ('admin','responsable_service','referent_technique'), false) $$;
+
+-- Création automatique du profil quand l'administrateur invite une personne (Authentication > Users > Invite user) :
+-- le rôle est repris de la demande de compte approuvée ; sans demande approuvée, le compte reste inactif.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare v_id bigint; v_nom text; v_prenom text; v_soc text; v_fct text; v_role text;
+begin
+  select id, nom, prenom, societe, fonction, role_prevu into v_id, v_nom, v_prenom, v_soc, v_fct, v_role
+    from public.demandes_compte where lower(email) = lower(new.email) and statut = 'approuvee'
+    order by created_at desc limit 1;
+  insert into public.profiles (id, email, nom, prenom, societe, fonction, role, actif)
+  values (new.id, new.email, v_nom, v_prenom, v_soc, v_fct, coalesce(v_role, 'superviseur'), v_id is not null)
+  on conflict (id) do nothing;
+  return new;
+end $$;
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();
+
+create or replace function public.marquer_connexion() returns void
+language sql security definer set search_path = public as $$
+  update public.profiles set premiere_connexion_at = coalesce(premiere_connexion_at, now()), derniere_connexion = now() where id = auth.uid()
+$$;
+
+-- ---------- Paramètres ----------
+create table public.parametres (cle text primary key, valeur text);
+insert into public.parametres (cle, valeur) values ('photo_max_octets', '409600');
+
+-- ---------- Sites ----------
+create table public.sites (
+  id bigint generated always as identity primary key,
+  code text unique,
+  nom text not null,
+  proprietaire text not null default 'ville' check (proprietaire in ('ville','metropole')),
+  categorie_site text not null default 'autre' check (categorie_site in ('gymnase','salle_sports','stade','peps','boulodrome','autre')),
+  secteur text check (secteur in ('est','ouest')),
+  adresse text, code_postal text, commune text,
+  latitude double precision check (latitude between -90 and 90),
+  longitude double precision check (longitude between -180 and 180),
+  gps_precision integer,                 -- précision du relevé GPS du smartphone (m) ; vide si saisi à la main ou calculé depuis l'adresse
+  gps_releve_le timestamptz,
+  fonction_comptable integer,
+  sous_fonction integer,
+  contact_nom text, contact_tel text,
+  acces text,                            -- clés, codes, horaires
+  notes text,
+  actif boolean not null default true,
+  verifie_le timestamptz,                -- dernière vérification sur place
+  verifie_par uuid references public.profiles(id) on delete set null,
+  verifie_par_nom text,
+  maj_par uuid references public.profiles(id) on delete set null,
+  maj_par_nom text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint sites_gps_coherent check ((latitude is null) = (longitude is null))
+);
+create index sites_commune_idx on public.sites (commune);
+
+-- Contrôles côté base : le référent comptable ne modifie que l'imputation ; seuls admin et responsable (dés)activent un site.
+create or replace function public.sites_avant_maj() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare k text[] := array['fonction_comptable','sous_fonction','maj_par','maj_par_nom','updated_at'];
+begin
+  new.updated_at := now();
+  if auth.uid() is not null then new.maj_par := auth.uid(); end if;
+  if tg_op = 'UPDATE' then
+    if auth.uid() is not null and not public.est_editeur() and (to_jsonb(new) - k) is distinct from (to_jsonb(old) - k) then
+      raise exception 'sites_comptable_seul';
+    end if;
+    if auth.uid() is not null and new.actif is distinct from old.actif and not public.est_staff() then
+      raise exception 'permission denied: activation du site';
+    end if;
+  end if;
+  return new;
+end $$;
+create trigger sites_avant_maj before insert or update on public.sites for each row execute function public.sites_avant_maj();
+
+-- ---------- Photos (même principe que Stades 3M) ----------
+create table public.photos (
+  id bigint generated always as identity primary key,
+  site_id bigint not null references public.sites(id) on delete cascade,
+  chemin text not null unique,           -- chemin dans le bucket « photos » : s<site>/<uuid>.jpg
+  taille_octets integer, largeur integer, hauteur integer,
+  principale boolean not null default false,   -- photo d'illustration du site
+  auteur_id uuid references public.profiles(id) on delete set null default auth.uid(),
+  auteur text,
+  created_at timestamptz not null default now()
+);
+create index photos_site_idx on public.photos (site_id);
+create unique index photos_une_illustration on public.photos (site_id) where principale;
+
+-- fichiers à effacer du stockage (effacement différé par l'application, comme dans Stades 3M)
+create table public.photos_supprimees (chemin text primary key, created_at timestamptz not null default now());
+
+create or replace function public.photos_controle() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if (select count(*) from public.photos where site_id = new.site_id) >= 10 then raise exception 'Maximum 10 photos par site'; end if;
+    return new;
+  end if;
+  insert into public.photos_supprimees (chemin) values (old.chemin) on conflict do nothing;
+  return old;
+end $$;
+create trigger photos_avant_ajout before insert on public.photos for each row execute function public.photos_controle();
+create trigger photos_apres_suppr after delete on public.photos for each row execute function public.photos_controle();
+
+create or replace function public.photo_illustration(p_id bigint) returns void
+language plpgsql security definer set search_path = public as $$
+declare s bigint;
+begin
+  if not public.est_editeur() then raise exception 'permission denied'; end if;
+  select site_id into s from public.photos where id = p_id;
+  if s is null then raise exception 'Photo introuvable'; end if;
+  update public.photos set principale = false where site_id = s and principale and id <> p_id;
+  update public.photos set principale = true where id = p_id;
+end $$;
+
+-- ---------- Journal d'audit ----------
+create table public.audit_log (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  auteur_id uuid, auteur text,
+  table_nom text not null, objet_id text, libelle text,
+  action text not null, detail jsonb
+);
+create index audit_log_date_idx on public.audit_log (created_at desc);
+
+create or replace function public.audit() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare o jsonb := case when tg_op <> 'INSERT' then to_jsonb(old) end;
+        n jsonb := case when tg_op <> 'DELETE' then to_jsonb(new) end;
+        d jsonb; k text; a text;
+begin
+  if tg_op = 'UPDATE' then
+    d := '{}'::jsonb;
+    for k in select jsonb_object_keys(n) loop
+      if k not in ('updated_at','maj_par','maj_par_nom','derniere_connexion','premiere_connexion_at') and (n->k) is distinct from (o->k) then
+        d := d || jsonb_build_object(k, jsonb_build_array(o->k, n->k));
+      end if;
+    end loop;
+    if d = '{}'::jsonb then return new; end if;
+  else d := coalesce(n, o); end if;
+  select trim(coalesce(prenom,'') || ' ' || coalesce(nom,'')) into a from public.profiles where id = auth.uid();
+  insert into public.audit_log (auteur_id, auteur, table_nom, objet_id, libelle, action, detail)
+  values (auth.uid(), nullif(a,''), tg_table_name, coalesce(n,o)->>'id',
+          coalesce(coalesce(n,o)->>'nom', coalesce(n,o)->>'email', 'site ' || (coalesce(n,o)->>'site_id')), tg_op, d);
+  return coalesce(new, old);
+end $$;
+create trigger sites_audit    after insert or update or delete on public.sites    for each row execute function public.audit();
+create trigger photos_audit   after insert or delete on public.photos             for each row execute function public.audit();
+create trigger profiles_audit after update on public.profiles                     for each row execute function public.audit();
+
+-- ---------- Droits (RLS) ----------
+alter table public.profiles          enable row level security;
+alter table public.demandes_compte   enable row level security;
+alter table public.parametres        enable row level security;
+alter table public.sites             enable row level security;
+alter table public.photos            enable row level security;
+alter table public.photos_supprimees enable row level security;
+alter table public.audit_log         enable row level security;
+
+create policy profiles_lecture on public.profiles for select to authenticated using (id = auth.uid() or public.mon_role() is not null);
+create policy profiles_admin   on public.profiles for update to authenticated using (public.est_admin()) with check (public.est_admin());
+
+create policy demandes_depot   on public.demandes_compte for insert to anon, authenticated with check (statut = 'en_attente' and role_prevu is null);
+create policy demandes_admin_l on public.demandes_compte for select to authenticated using (public.est_admin());
+create policy demandes_admin_m on public.demandes_compte for update to authenticated using (public.est_admin()) with check (public.est_admin());
+create policy demandes_admin_s on public.demandes_compte for delete to authenticated using (public.est_admin());
+
+create policy parametres_lecture on public.parametres for select to authenticated using (public.mon_role() is not null);
+create policy parametres_ajout   on public.parametres for insert to authenticated with check (public.est_admin());
+create policy parametres_modif   on public.parametres for update to authenticated using (public.est_admin()) with check (public.est_admin());
+
+create policy sites_lecture on public.sites for select to authenticated using (public.mon_role() is not null);
+create policy sites_ajout   on public.sites for insert to authenticated with check (public.est_editeur());
+create policy sites_modif   on public.sites for update to authenticated
+  using (public.est_editeur() or public.mon_role() = 'referent_comptable')
+  with check (public.est_editeur() or public.mon_role() = 'referent_comptable');
+create policy sites_suppr   on public.sites for delete to authenticated using (public.est_staff());
+
+create policy photos_lecture on public.photos for select to authenticated using (public.mon_role() is not null);
+create policy photos_ajout   on public.photos for insert to authenticated with check (public.est_editeur() and auteur_id = auth.uid());
+create policy photos_suppr   on public.photos for delete to authenticated using (public.est_staff() or (public.est_editeur() and auteur_id = auth.uid()));
+
+create policy phsup_ajout   on public.photos_supprimees for insert to authenticated with check (public.est_editeur());
+create policy phsup_lecture on public.photos_supprimees for select to authenticated using (public.est_staff());
+create policy phsup_suppr   on public.photos_supprimees for delete to authenticated using (public.est_staff());
+
+create policy audit_lecture on public.audit_log for select to authenticated using (public.est_admin());
+
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant insert on public.demandes_compte to anon;
+grant usage, select on all sequences in schema public to anon, authenticated;
+grant execute on function public.marquer_connexion(), public.photo_illustration(bigint), public.mon_role(),
+  public.est_admin(), public.est_staff(), public.est_editeur() to authenticated;
+
+-- ---------- Stockage des photos : bucket privé « photos » (liens signés d'une heure) ----------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('photos', 'photos', false, 5242880, array['image/jpeg'])
+on conflict (id) do nothing;
+create policy photos_fichiers_lecture on storage.objects for select to authenticated using (bucket_id = 'photos' and public.mon_role() is not null);
+create policy photos_fichiers_ajout   on storage.objects for insert to authenticated with check (bucket_id = 'photos' and public.est_editeur());
+create policy photos_fichiers_suppr   on storage.objects for delete to authenticated using (bucket_id = 'photos' and public.est_staff());
+
+-- ---------- Premier administrateur ----------
+-- 1) Invitez-vous dans Authentication > Users > Invite user, choisissez votre mot de passe via le lien reçu ;
+-- 2) puis exécutez (en remplaçant l'adresse) :
+-- update public.profiles set role = 'admin', actif = true, prenom = 'Prénom', nom = 'Nom' where email = 'vous@exemple.fr';

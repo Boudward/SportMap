@@ -1,0 +1,70 @@
+/* INVENTAIRE DES SITES – feuille de style – version 1.0.0 (structure reprise de Stades 3M, charte distincte) */
+:root{--bg:#eef3f2;--ink:#18302d;--mute:#5a6f6c;--line:#cfdcda;--accent:#0d5c63;--warn:#b4461f;--bad:#b3261e;--ok:#2f7d4f;--soft:#f1f7f6;font-family:"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:15px}
+header{background:var(--accent);color:#fff;padding:10px 20px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}header div{display:flex;gap:8px;align-items:center}header h1 small{font-size:12px;font-weight:400;opacity:.85;margin-left:8px}
+main{max-width:1750px;margin:0 auto;padding:20px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--accent);color:#fff;border:0;border-radius:4px;padding:8px 14px;cursor:pointer}
+button.sec{background:transparent;color:var(--accent);border:1px solid var(--accent)}button:disabled{opacity:.5;cursor:default}
+header button{background:#fff;color:var(--accent)}
+:focus-visible{outline:2px solid var(--warn);outline-offset:1px}
+input,select,textarea{border:1px solid var(--line);border-radius:4px;padding:7px 9px;background:#fff;width:100%}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px}.bar>*{flex:1 1 150px}.bar label{margin-top:0}
+.panel,.table{background:#fff;border:1px solid var(--line);border-radius:4px}.table{overflow-x:auto}.panel{padding:14px;margin-bottom:14px}
+details.panel>summary{cursor:pointer;font-weight:600;color:var(--accent)}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);white-space:nowrap}tbody tr.c{cursor:pointer}tbody tr.c:hover{background:var(--soft)}
+th button.hb{background:none;color:var(--mute);padding:0;font-weight:600}
+td.nw{white-space:nowrap}
+.tag{padding:2px 8px;border-radius:10px;font-size:12px;border:1px solid currentColor;white-space:nowrap}
+.off{color:var(--bad)}.on{color:var(--ok)}.s-att{color:var(--warn)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:baseline}
+dialog{border:0;border-radius:6px;padding:20px;width:min(560px,94vw);box-shadow:0 8px 30px #0004}dialog::backdrop{background:#0006}
+#dFi,#dEd{width:min(720px,96vw)}
+.row{display:flex;gap:10px}.row>*{flex:1}.msg{color:var(--bad);font-size:13px;min-height:18px}
+.empty{padding:24px;text-align:center;color:var(--mute)}
+#login{max-width:400px;margin:40px auto;background:#fff;padding:24px;border-radius:6px;border:1px solid var(--line)}
+.ck{display:flex;gap:6px;align-items:center;margin:2px 0;color:var(--ink);font-size:14px}.ck input{width:auto}
+.hide{display:none!important}body.nadm .adm-only{display:none}a.lnk{color:var(--accent);cursor:pointer;text-decoration:underline}
+.meta{color:var(--mute);font-size:13px;margin:4px 0}.big{font-size:17px;margin:10px 0 4px}
+.xc{position:absolute;top:10px;right:10px;z-index:1}.xfoot{margin-top:14px;justify-content:center}.xfoot button{flex:none;min-width:140px}
+button.ic{background:none;color:var(--accent);border:1px solid var(--line);padding:3px 9px;font-size:17px}
+.tabrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.acts{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.tabrow>button.on{background:var(--accent);color:#fff}
+button.cta{background:var(--warn);font-weight:600}button.cta:hover{filter:brightness(.92)}
+.gh{margin:22px 0 8px;color:var(--accent)}
+footer{text-align:center;color:var(--mute);font-size:12px;padding:14px}
+/* photos : même principe que Stades 3M */
+.phg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin:6px 0}.ph{padding:0;border:1px solid var(--line);background:#fff;border-radius:6px;overflow:hidden;aspect-ratio:1;position:relative}.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .pr{position:absolute;left:4px;bottom:4px;background:var(--accent);color:#fff;font-size:11px;padding:1px 6px;border-radius:8px}
+.phw{position:relative}.phw .ph{width:100%}.phx{position:absolute;top:4px;right:4px;padding:3px 5px;background:#fff;border-radius:6px}
+.phadd{display:inline-block;position:relative;padding:10px 16px;border:1px solid var(--accent);border-radius:6px;color:var(--accent);background:#fff;cursor:pointer;font-weight:600;margin:6px 0}.phadd input{position:absolute;opacity:0;width:1px;height:1px;left:0;top:0}.phadd:focus-within{outline:3px solid var(--accent);outline-offset:2px}
+dialog.phv{max-width:96vw;width:min(900px,96vw)}.phv img{max-width:100%;max-height:72vh;display:block;margin:8px auto;object-fit:contain}
+.illu{width:100%;max-height:300px;object-fit:cover;border-radius:6px;display:block;margin:6px 0 10px;background:var(--soft)}
+/* fiche site */
+.dh{display:flex;justify-content:space-between;align-items:start;gap:10px}.dh h2{margin:0}
+.fi{display:grid;grid-template-columns:11em 1fr;gap:6px 12px;margin:10px 0}.fi dt{color:var(--mute);font-size:13px}.fi dd{margin:0;overflow-wrap:anywhere}
+.verif{padding:8px 12px;border-left:4px solid var(--ok);background:#eef7f1;margin:8px 0;font-size:14px}.verif.no{border-left-color:var(--warn);background:#fbf1ec}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.btns a{text-decoration:none}a.btn{display:inline-block;background:var(--accent);color:#fff;border-radius:4px;padding:8px 14px}a.btn.sec{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+/* carte */
+#map{height:calc(100vh - 250px);min-height:380px;border:1px solid var(--line);border-radius:4px;background:#dfe8e6}
+#mapE{height:240px;border:1px solid var(--line);border-radius:4px;margin-top:8px;background:#dfe8e6}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:8px 0}
+.pin{width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #fff;box-shadow:0 1px 5px #0007}
+.nomap{padding:30px;text-align:center;color:var(--mute);background:#fff;border:1px dashed var(--line);border-radius:4px}
+/* relevé GPS */
+.gps{border:1px solid var(--line);border-left:6px solid var(--accent);background:var(--soft);border-radius:6px;padding:10px 14px;margin:12px 0}
+.gps .acc{font-weight:700}.gps .acc.bad{color:var(--warn)}.gps .acc.good{color:var(--ok)}
+button.gbig{font-size:16px;padding:12px 16px;width:100%}
+@media(max-width:760px){
+ main{padding:10px}header{padding:8px 12px}header h1{font-size:16px}header h1 small{display:none}
+ dialog,#dFi,#dEd,dialog.phv{padding:14px;inset:0;width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
+ .row{flex-wrap:wrap}.row>*{flex:1 1 140px}.fi{grid-template-columns:1fr}.fi dt{margin-top:6px}
+ .stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 12px}
+ .stack td[data-k=code],.stack td[data-k=cat],.stack td[data-k=fct],.stack td[data-k=ph]{display:none}
+ .stack td[data-k=gps]::before{content:"GPS : ";color:var(--mute)}.stack td[data-k=verif]::before{content:"Vérification : ";color:var(--mute)}.stack td[data-k=dist]::before{content:"Distance : ";color:var(--mute)}
+ .stack td[data-k=prop],.stack td[data-k=com],.stack td[data-k=sec]{display:inline;padding-right:0}.bar>*{flex:1 1 45%}
+ #map{height:calc(100vh - 230px)}
+}
