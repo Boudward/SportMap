@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.0.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.1.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -153,24 +153,26 @@ function fillFilters(){const keep=["f_p","f_c","f_s","f_m"].map(i=>$(i).value);
  const com=[...new Set(sites.map(s=>s.commune).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
  $("f_m").innerHTML='<option value="">Toutes</option>'+com.map(c=>`<option>${esc(c)}</option>`).join("");
  $("dlCom").innerHTML=com.map(c=>`<option value="${esc(c)}">`).join("");
+ const dl=(id,k)=>$(id).innerHTML=[...new Set(sites.map(s=>s[k]).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join("");dl("dlPar","parent");dl("dlGen","genre");dl("dlUsa","usage");dl("dlTyp","typologie");
  $("dlFct").innerHTML=[...new Set(sites.map(s=>s.fonction_comptable).filter(x=>x!=null))].sort().map(c=>`<option value="${esc(c)}">`).join("");
  ["f_p","f_c","f_s","f_m"].forEach((i,n)=>$(i).value=keep[n])}
-["f_q","f_p","f_c","f_s","f_m","f_v"].forEach(i=>$(i).addEventListener("input",render));
-function filtered(){const q=norm($("f_q").value),p=$("f_p").value,c=$("f_c").value,se=$("f_s").value,co=$("f_m").value,v=$("f_v").value;
+["f_q","f_p","f_c","f_s","f_m","f_v","f_e"].forEach(i=>$(i).addEventListener("input",render));
+function filtered(){const q=norm($("f_q").value),e=$("f_e").value,p=$("f_p").value,c=$("f_c").value,se=$("f_s").value,co=$("f_m").value,v=$("f_v").value;
  let r=sites.filter(s=>s.actif!==false||staff()).filter(s=>(!p||s.proprietaire===p)&&(!c||s.categorie_site===c)&&(!se||(se==="-"?!s.secteur:s.secteur===se))&&(!co||s.commune===co)
   &&(!v||(v==="oui"?!!s.verifie_le:v==="non"?!s.verifie_le:!hasGeo(s)))
-  &&(!q||norm([s.nom,s.code,s.adresse,s.commune,SCAT[s.categorie_site]].join(" ")).includes(q)));
+  &&(!e||(e==="oui")===!!s.erp)
+  &&(!q||norm([s.nom,s.code,s.numero,s.adresse,s.commune,s.parent,s.ref_cadastrale,s.usage,s.typologie,SCAT[s.categorie_site]].join(" ")).includes(q)));
  r.forEach(s=>s._d=POS&&hasGeo(s)?km(POS,[+s.latitude,+s.longitude]):Infinity);
- const k=SORT.k,d=SORT.d,val=s=>k==="dist"?s._d:k==="cat"?SCAT[s.categorie_site]||"":k==="verif"?s.verifie_le||"":String(s[k]??"");
+ const k=SORT.k,d=SORT.d,val=s=>k==="erp"?(s.erp?"0":"1"):k==="dist"?s._d:k==="cat"?SCAT[s.categorie_site]||"":k==="verif"?s.verifie_le||"":String(s[k]??"");
  return r.sort((a,b)=>{const x=val(a),y=val(b);return (typeof x==="number"?x-y:String(x).localeCompare(String(y),"fr",{numeric:true}))*d})}
-const COLS=[["code","Code"],["nom","Site"],["proprietaire","Propriétaire"],["cat","Catégorie"],["secteur","Secteur"],["commune","Commune"],["fct","Fonction / sous-fonction",1],["gps","GPS",1],["verif","Vérifié sur place"],["ph","Photos",1]];
+const COLS=[["code","Code"],["nom","Site"],["proprietaire","Gestion"],["cat","Catégorie"],["secteur","Secteur"],["commune","Ville"],["erp","ERP"],["fct","Fonction / sous-fonction",1],["gps","GPS",1],["verif","Vérifié sur place"],["ph","Photos",1]];
 function render(){if(!me)return;const LS=filtered();
  $("f_n").textContent=`${LS.length} / ${sites.length} site(s)`;
  const cols=POS?[...COLS,["dist","Distance"]]:COLS;
  $("lhr").innerHTML=cols.map(([k,l,ns])=>ns?`<th>${l}</th>`:`<th aria-sort="${SORT.k===k?(SORT.d>0?"ascending":"descending"):"none"}"><button class="hb" data-s="${k}">${l}${SORT.k===k?(SORT.d>0?" ▲":" ▼"):""}</button></th>`).join("");
  $("lrows").innerHTML=LS.map(s=>`<tr class="c${s.actif===false?" off":""}" data-id="${s.id}">
   <td class="nw" data-k="code">${esc(s.code||"")}</td><td data-k="nom"><span class="dot" style="background:${colOf(s)}"></span><b>${esc(s.nom)}</b>${s.actif===false?" (désactivé)":""}</td>
-  <td data-k="prop">${esc(SPROP[s.proprietaire]||"")}</td><td data-k="cat">${esc(SCAT[s.categorie_site]||"")}</td><td data-k="sec">${esc(SSEC[s.secteur]||"")}</td><td data-k="com">${esc(s.commune||"")}</td>
+  <td data-k="prop">${esc(SPROP[s.proprietaire]||"")}</td><td data-k="cat">${esc(SCAT[s.categorie_site]||"")}</td><td data-k="sec">${esc(SSEC[s.secteur]||"")}</td><td data-k="com">${esc(s.commune||"")}</td><td data-k="erp">${s.erp?"ERP":""}</td>
   <td class="nw" data-k="fct">${s.fonction_comptable!=null?esc(s.fonction_comptable)+" / "+esc(s.sous_fonction??"—"):"—"}</td>
   <td class="nw" data-k="gps">${hasGeo(s)?`<span class="on">✓</span>${s.gps_precision?` ±${s.gps_precision} m`:""}`:'<span class="off">À relever</span>'}</td>
   <td class="nw" data-k="verif">${s.verifie_le?dDay(s.verifie_le):'<span class="s-att">À vérifier</span>'}</td><td data-k="ph">${NPH[s.id]||""}</td>
@@ -206,12 +208,13 @@ $("near").onclick=()=>{if(!navigator.geolocation){alert("Géolocalisation indisp
 let CUR=null;
 function openFi(id){const s=sites.find(x=>x.id===id);if(!s)return;CUR=s;history.replaceState(null,"","#site-"+s.id);
  const row=(k,v)=>v!=null&&v!==""?`<dt>${k}</dt><dd>${esc(v)}</dd>`:"";
- const dest=hasGeo(s)?`${+s.latitude},${+s.longitude}`:encodeURIComponent([s.adresse,s.code_postal,s.commune].filter(Boolean).join(" "));
+ const dest=hasGeo(s)?`${+s.latitude},${+s.longitude}`:encodeURIComponent([s.numero,s.adresse,s.code_postal,s.commune].filter(Boolean).join(" "));
  $("fbody").innerHTML=`<button type="button" class="sec ic xc" id="fiX" title="Fermer" aria-label="Fermer">✕</button>
   <div class="dh"><div><h2 style="padding-right:38px">${esc(s.nom)}</h2><p class="meta" style="margin-top:2px"><span class="dot" style="background:${colOf(s)}"></span>${esc([SPROP[s.proprietaire],SCAT[s.categorie_site],s.secteur?"Secteur "+SSEC[s.secteur]:""].filter(Boolean).join(" · "))}${s.actif===false?' · <span class="off">désactivé</span>':""}</p></div></div>
   <div id="phill"></div>
   <div class="verif${s.verifie_le?"":" no"}">${s.verifie_le?`Vérifié sur place le <b>${dDay(s.verifie_le)}</b>${s.verifie_par_nom?" par "+esc(s.verifie_par_nom):""}`:"<b>Jamais vérifié sur place.</b>"}</div>
-  <dl class="fi">${row("Code",s.code)}${row("Adresse",[s.adresse,[s.code_postal,s.commune].filter(Boolean).join(" ")].filter(Boolean).join(", "))}
+  <dl class="fi">${row("Code AS-Tech",s.code)}${row("Adresse",[[s.numero,s.adresse].filter(Boolean).join(" "),[s.code_postal,s.commune].filter(Boolean).join(" ")].filter(Boolean).join(", "))}
+  ${row("Parent",s.parent)}${row("Référence cadastrale",s.ref_cadastrale)}${row("Genre",s.genre)}${row("Usage",s.usage)}${row("Typologie",s.typologie)}<dt>ERP</dt><dd>${s.erp?"Oui":"Non"}</dd>
   ${row("Coordonnées GPS",hasGeo(s)?`${(+s.latitude).toFixed(6)}, ${(+s.longitude).toFixed(6)}${s.gps_precision?` (±${s.gps_precision} m${s.gps_releve_le?", relevé le "+dDay(s.gps_releve_le):""})`:""}`:"")}
   ${row("Fonction comptable",s.fonction_comptable)}${row("Sous-fonction",s.sous_fonction)}${row("Contact / gardien",s.contact_nom)}${row("Téléphone",s.contact_tel)}${row("Accès",s.acces)}${row("Notes",s.notes)}
   ${row("Dernière modification",s.updated_at?tlTime(s.updated_at)+(s.maj_par_nom?" par "+s.maj_par_nom:""):"")}</dl>
@@ -229,11 +232,11 @@ $("dFi").addEventListener("close",()=>{CUR=null;history.replaceState(null,"",loc
 // ===== CRÉATION / MODIFICATION (relevé GPS du smartphone, photos) =====
 let ED_S=null,ED_ONSITE=false,ED_NPH=0,GPSW=null,GPST=null,MAPE=null,MKE=null,ED_ACC=null;
 $("ed_p").innerHTML=opts(SPROP,"—");$("ed_c").innerHTML=opts(SCAT,"—");$("ed_s").innerHTML=opts(SSEC,"—");
-const ED_F={ed_n:"nom",ed_cd:"code",ed_p:"proprietaire",ed_c:"categorie_site",ed_s:"secteur",ed_a:"adresse",ed_cp:"code_postal",ed_v:"commune",ed_f:"fonction_comptable",ed_sf:"sous_fonction",ed_cn:"contact_nom",ed_ct:"contact_tel",ed_ac:"acces",ed_no:"notes",ed_la:"latitude",ed_lo:"longitude"};
+const ED_F={ed_n:"nom",ed_cd:"code",ed_p:"proprietaire",ed_c:"categorie_site",ed_s:"secteur",ed_a:"adresse",ed_cp:"code_postal",ed_v:"commune",ed_nu:"numero",ed_rc:"ref_cadastrale",ed_ge:"genre",ed_us:"usage",ed_ty:"typologie",ed_pa:"parent",ed_f:"fonction_comptable",ed_sf:"sous_fonction",ed_cn:"contact_nom",ed_ct:"contact_tel",ed_ac:"acces",ed_no:"notes",ed_la:"latitude",ed_lo:"longitude"};
 function openEd(s,onSite){ED_S=s;ED_ONSITE=!!onSite;ED_NPH=s?(NPH[s.id]||0):0;ED_ACC=s?s.gps_precision:null;$("fEd").reset();$("edmsg").textContent="";$("ed_ok").disabled=false;
  $("edT").textContent=onSite?"Mise à jour sur place":s?"Modifier le site":"Nouveau site";
  for(const id in ED_F)$(id).value=s&&s[ED_F[id]]!=null?s[ED_F[id]]:"";if(!s)$("ed_p").value="ville";
- $("ed_vf").checked=!!onSite;$("ed_ax").classList.toggle("hide",!s||!staff());$("ed_act").checked=!s||s.actif!==false;
+ $("ed_erp").checked=!!(s&&s.erp);$("ed_erp").disabled=!canEd();$("ed_vf").checked=!!onSite;$("ed_ax").classList.toggle("hide",!s||!staff());$("ed_act").checked=!s||s.actif!==false;
  const cptOnly=!canEd();for(const id in ED_F)$(id).disabled=cptOnly&&!["ed_f","ed_sf"].includes(id);
  document.querySelector("#dEd .gps").classList.toggle("hide",cptOnly);$("ed_vf").closest("label").classList.toggle("hide",cptOnly);
  $("ed_gm").textContent="Placez-vous devant l'entrée principale, à l'extérieur, pour une bonne précision.";
@@ -258,16 +261,16 @@ function gpsStop(keep){if(GPSW!==null)navigator.geolocation.clearWatch(GPSW);GPS
  if(keep&&edLL()&&ED_ACC!=null)$("ed_gm").innerHTML+=" Position retenue : pensez à « Enregistrer »."}
 $("dEd").addEventListener("close",()=>{gpsStop(false);phStageClear()});
 async function geocode(q){if(!q||q.length<4)return null;try{const r=await fetch("https://api-adresse.data.gouv.fr/search/?limit=1&q="+encodeURIComponent(q));const j=await r.json();const f=j.features&&j.features[0];return f&&f.properties.score>.4?[f.geometry.coordinates[1],f.geometry.coordinates[0]]:null}catch(_){return null}}
-$("ed_geo").onclick=async()=>{const r=await geocode([$("ed_a").value,$("ed_cp").value,$("ed_v").value].filter(Boolean).join(" "));if(r){setLL(r[0],r[1],null);$("ed_gm").textContent="Position calculée depuis l'adresse : vérifiez-la sur la carte (c'est l'adresse, pas forcément l'entrée du site)."}else $("ed_gm").textContent="Adresse introuvable : complétez l'adresse, la commune ou placez le repère sur la carte."};
+$("ed_geo").onclick=async()=>{const r=await geocode([$("ed_nu").value,$("ed_a").value,$("ed_cp").value,$("ed_v").value].filter(Boolean).join(" "));if(r){setLL(r[0],r[1],null);$("ed_gm").textContent="Position calculée depuis l'adresse : vérifiez-la sur la carte (c'est l'adresse, pas forcément l'entrée du site)."}else $("ed_gm").textContent="Adresse introuvable : complétez l'adresse, la commune ou placez le repère sur la carte."};
 $("fEd").onsubmit=async e=>{e.preventDefault();const m=$("edmsg");m.style.color="";const p={},num=v=>{v=String(v).trim().replace(",",".");return v===""?null:+v};
  for(const id in ED_F){const v=String($(id).value).trim();p[ED_F[id]]=v===""?null:v}
  ["latitude","longitude"].forEach(k=>p[k]=num(p[k]??""));["fonction_comptable","sous_fonction"].forEach(k=>p[k]=p[k]==null?null:parseInt(p[k],10));
  if(!canEd()){const q={fonction_comptable:p.fonction_comptable,sous_fonction:p.sous_fonction};for(const k in p)delete p[k];Object.assign(p,q)}
- else{if(!p.nom||!p.proprietaire||!p.categorie_site){m.textContent="Renseignez le nom, le propriétaire et la catégorie.";return}
+ else{if(!p.nom||!p.proprietaire||!p.categorie_site){m.textContent="Renseignez la désignation, la gestion et la catégorie.";return}
   if((p.latitude==null)!==(p.longitude==null)||(p.latitude!=null&&(Math.abs(p.latitude)>90||Math.abs(p.longitude)>180))){m.textContent="Coordonnées GPS incomplètes ou invalides.";return}
   const old=ED_S||{};if(p.latitude!==(old.latitude??null)||p.longitude!==(old.longitude??null)||ED_ACC!==(old.gps_precision??null)){p.gps_precision=ED_ACC;p.gps_releve_le=p.latitude!=null?new Date().toISOString():null}
   if($("ed_vf").checked){p.verifie_le=new Date().toISOString();p.verifie_par=me.id;p.verifie_par_nom=nm()}
-  if(ED_S&&staff())p.actif=$("ed_act").checked}
+  p.erp=$("ed_erp").checked;if(ED_S&&staff())p.actif=$("ed_act").checked}
  p.maj_par=me.id;p.maj_par_nom=nm();
  $("ed_ok").disabled=true;m.textContent="Enregistrement…";gpsStop(false);
  const {data,error}=await (ED_S?sb.from("sites").update(p).eq("id",ED_S.id).select().single():sb.from("sites").insert(p).select().single());
@@ -278,8 +281,8 @@ $("fEd").onsubmit=async e=>{e.preventDefault();const m=$("edmsg");m.style.color=
 $("new").onclick=()=>openEd(null,false);
 
 // ===== EXPORT / IMPORT CSV =====
-const CSVF=["code","nom","proprietaire","categorie_site","secteur","adresse","code_postal","commune","latitude","longitude","gps_precision","fonction_comptable","sous_fonction","contact_nom","contact_tel","acces","notes","verifie_le","verifie_par_nom","actif"];
-const CSVH={categorie_site:"categorie",verifie_par_nom:"verifie_par"};
+const CSVF=["code","nom","proprietaire","categorie_site","secteur","numero","adresse","code_postal","commune","ref_cadastrale","genre","usage","typologie","parent","erp","latitude","longitude","gps_precision","fonction_comptable","sous_fonction","contact_nom","contact_tel","acces","notes","verifie_le","verifie_par_nom","actif"];
+const CSVH={categorie_site:"categorie",verifie_par_nom:"verifie_par",proprietaire:"gestion"};
 $("xcsv").onclick=()=>{const q=v=>{v=v==null?"":String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  const csv="﻿"+[CSVF.map(f=>CSVH[f]||f).join(";"),...filtered().map(s=>CSVF.map(f=>q(f==="verifie_le"&&s[f]?dDay(s[f]):s[f])).join(";"))].join("\r\n");
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`inventaire_sites_${today()}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3)};
@@ -291,19 +294,21 @@ const CATN={gymnase:"gymnase","salle de sports":"salle_sports","salle de sport":
 $("imf").onchange=async e=>{const f=e.target.files[0],m=$("immsg");e.target.value="";if(!f)return;m.style.color="";
  const rows=parseCSV(await f.text());let ins=0,upd=0;const bad=[];
  for(let i=0;i<rows.length;i++){const r=rows[i];m.textContent=`Ligne ${i+1}/${rows.length}…`;const p={};
-  ["code","nom","adresse","code_postal","commune","contact_nom","contact_tel","acces","notes"].forEach(k=>{if(r[k])p[k]=r[k]});
-  if(r.proprietaire){const v=norm(r.proprietaire);p.proprietaire=v.startsWith("metro")?"metropole":v.startsWith("ville")?"ville":null;if(!p.proprietaire){bad.push(`ligne ${i+2} : propriétaire « ${r.proprietaire} » inconnu`);continue}}
+  if(!r.nom&&r.designation)r.nom=r.designation;if(!r.commune&&r.ville)r.commune=r.ville;if(!r.proprietaire&&r.gestion)r.proprietaire=r.gestion;
+  ["code","nom","numero","adresse","code_postal","commune","ref_cadastrale","genre","usage","typologie","parent","contact_nom","contact_tel","acces","notes"].forEach(k=>{if(r[k])p[k]=r[k]});
+  if(r.erp)p.erp=["1","vrai","oui","true"].includes(norm(r.erp));
+  if(r.proprietaire){const v=norm(r.proprietaire);p.proprietaire=v.startsWith("metro")?"metropole":v.startsWith("ville")?"ville":null;if(!p.proprietaire){bad.push(`ligne ${i+2} : gestion « ${r.proprietaire} » inconnue`);continue}}
   if(r.categorie){p.categorie_site=CATN[norm(r.categorie)];if(!p.categorie_site){bad.push(`ligne ${i+2} : catégorie « ${r.categorie} » inconnue`);continue}}
   if(r.secteur){const v=norm(r.secteur);p.secteur=v==="est"?"est":v==="ouest"?"ouest":null}
   if(r.latitude&&r.longitude){p.latitude=+r.latitude.replace(",",".");p.longitude=+r.longitude.replace(",",".");if(isNaN(p.latitude)||isNaN(p.longitude)){bad.push(`ligne ${i+2} : coordonnées invalides`);continue}}
   if(r.fonction_comptable)p.fonction_comptable=parseInt(r.fonction_comptable,10);if(r.sous_fonction)p.sous_fonction=parseInt(r.sous_fonction,10);
   const ex=p.code&&sites.find(s=>s.code===p.code);p.maj_par=me.id;p.maj_par_nom=nm();
-  if(!ex&&(!p.nom||!p.proprietaire||!p.categorie_site)){bad.push(`ligne ${i+2} : nom, propriétaire et catégorie obligatoires pour un nouveau site`);continue}
+  if(!ex&&(!p.nom||!p.proprietaire||!p.categorie_site)){bad.push(`ligne ${i+2} : désignation, gestion et catégorie obligatoires pour un nouveau site`);continue}
   const {data,error}=await (ex?sb.from("sites").update(p).eq("id",ex.id).select().single():sb.from("sites").insert(p).select().single());
   if(error)bad.push(`ligne ${i+2} : ${errMsg(error)}`);else{ex?upd++:ins++;if(!ex)sites.push(data)}}
  m.style.color=bad.length?"":"var(--ok)";m.innerHTML=`${ins} site(s) créé(s), ${upd} mis à jour.`+(bad.length?`<br>${bad.length} ligne(s) rejetée(s) : ${bad.slice(0,15).map(esc).join(" · ")}${bad.length>15?" …":""}`:"");await load()};
 $("imgeo").onclick=async()=>{const m=$("immsg"),todo=sites.filter(s=>!hasGeo(s)&&(s.adresse||s.commune));let ok=0;m.style.color="";if(!todo.length){m.textContent="Tous les sites ayant une adresse sont déjà localisés.";return}
- for(let i=0;i<todo.length;i++){const s=todo[i];m.textContent=`Géocodage ${i+1}/${todo.length}…`;const r=await geocode([s.adresse,s.code_postal,s.commune].filter(Boolean).join(" "));
+ for(let i=0;i<todo.length;i++){const s=todo[i];m.textContent=`Géocodage ${i+1}/${todo.length}…`;const r=await geocode([s.numero,s.adresse,s.code_postal,s.commune].filter(Boolean).join(" "));
   if(r){const {error}=await sb.from("sites").update({latitude:r[0],longitude:r[1],gps_precision:null,gps_releve_le:null,maj_par:me.id,maj_par_nom:nm()}).eq("id",s.id);if(!error)ok++}await new Promise(z=>setTimeout(z,120))}
  m.style.color="var(--ok)";m.textContent=`${ok} site(s) localisé(s) sur ${todo.length} à partir de l'adresse. Ces positions sont approximatives : elles seront à confirmer lors des visites sur place.`;await load()};
 
@@ -334,7 +339,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.0.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.1.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","parametres",...(PH()?["photos"]:[]),"audit_log"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};

@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – feuille de style – version 1.0.0 (structure reprise de Stades 3M, charte distincte) */
+/* INVENTAIRE DES SITES – feuille de style – version 1.1.0 (structure reprise de Stades 3M, charte distincte) */
 :root{--bg:#eef3f2;--ink:#18302d;--mute:#5a6f6c;--line:#cfdcda;--accent:#0d5c63;--warn:#b4461f;--bad:#b3261e;--ok:#2f7d4f;--soft:#f1f7f6;font-family:"Segoe UI",system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:15px}
 header{background:var(--accent);color:#fff;padding:10px 20px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -63,7 +63,7 @@ button.gbig{font-size:16px;padding:12px 16px;width:100%}
  dialog,#dFi,#dEd,dialog.phv{padding:14px;inset:0;width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
  .row{flex-wrap:wrap}.row>*{flex:1 1 140px}.fi{grid-template-columns:1fr}.fi dt{margin-top:6px}
  .stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:2px 12px}
- .stack td[data-k=code],.stack td[data-k=cat],.stack td[data-k=fct],.stack td[data-k=ph]{display:none}
+ .stack td[data-k=erp]:empty,.stack td[data-k=code],.stack td[data-k=cat],.stack td[data-k=fct],.stack td[data-k=ph]{display:none}
  .stack td[data-k=gps]::before{content:"GPS : ";color:var(--mute)}.stack td[data-k=verif]::before{content:"Vérification : ";color:var(--mute)}.stack td[data-k=dist]::before{content:"Distance : ";color:var(--mute)}
  .stack td[data-k=prop],.stack td[data-k=com],.stack td[data-k=sec]{display:inline;padding-right:0}.bar>*{flex:1 1 45%}
  #map{height:calc(100vh - 230px)}

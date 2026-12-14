@@ -1,1 +1,1 @@
-code;nom;proprietaire;categorie;secteur;adresse;code_postal;commune;latitude;longitude;fonction_comptable;sous_fonction;contact_nom;contact_tel;acces;notes
+code;gestion;nom;categorie;secteur;numero;adresse;code_postal;commune;ref_cadastrale;genre;usage;typologie;parent;erp;latitude;longitude;fonction_comptable;sous_fonction;contact_nom;contact_tel;acces;notes

@@ -1,5 +1,5 @@
 -- =====================================================================================
--- INVENTAIRE DES SITES – schéma complet 1.0.0 (28/11/2026)
+-- INVENTAIRE DES SITES – schéma complet 1.1.0 (14/12/2026) – inclut les champs du recensement AS-Tech
 -- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
 -- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
 -- audit_log, fonction marquer_connexion, bucket privé « photos ».
@@ -65,12 +65,15 @@ insert into public.parametres (cle, valeur) values ('photo_max_octets', '409600'
 -- ---------- Sites ----------
 create table public.sites (
   id bigint generated always as identity primary key,
-  code text unique,
-  nom text not null,
-  proprietaire text not null default 'ville' check (proprietaire in ('ville','metropole')),
+  code text unique,                      -- code AS-Tech
+  nom text not null,                     -- désignation
+  proprietaire text not null default 'ville' check (proprietaire in ('ville','metropole')),  -- gestion
   categorie_site text not null default 'autre' check (categorie_site in ('gymnase','salle_sports','stade','peps','boulodrome','autre')),
   secteur text check (secteur in ('est','ouest')),
-  adresse text, code_postal text, commune text,
+  numero text, adresse text, code_postal text, commune text,
+  ref_cadastrale text, genre text, usage text, typologie text,
+  parent text,                           -- ensemble parent (AS-Tech)
+  erp boolean not null default false,    -- établissement recevant du public
   latitude double precision check (latitude between -90 and 90),
   longitude double precision check (longitude between -180 and 180),
   gps_precision integer,                 -- précision du relevé GPS du smartphone (m) ; vide si saisi à la main ou calculé depuis l'adresse
@@ -91,6 +94,7 @@ create table public.sites (
   constraint sites_gps_coherent check ((latitude is null) = (longitude is null))
 );
 create index sites_commune_idx on public.sites (commune);
+create index sites_parent_idx on public.sites (parent);
 
 -- Contrôles côté base : le référent comptable ne modifie que l'imputation ; seuls admin et responsable (dés)activent un site.
 create or replace function public.sites_avant_maj() returns trigger
