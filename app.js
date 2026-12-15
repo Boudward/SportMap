@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.3.1 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.4.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -320,7 +320,7 @@ $("imgeo").onclick=async()=>{const m=$("immsg"),todo=sites.filter(s=>!hasGeo(s)&
  m.style.color="var(--ok)";m.textContent=`${ok} site(s) localisé(s) sur ${todo.length} à partir de l'adresse. Ces positions sont approximatives : elles seront à confirmer lors des visites sur place.`;await load()};
 
 // ===== PARAMÈTRES (admin et responsable de service) =====
-$("adm").onclick=()=>{const op=$("ad").classList.toggle("hide");$("flt").classList.toggle("hide",!op);$("adm").title=op?"Paramètres":"Retour à l'inventaire";render();if(!op)loadAdmin()};
+$("adm").onclick=()=>{const op=$("ad").classList.toggle("hide");$("flt").classList.toggle("hide",!op);$("adm").title=op?"Paramètres":"Retour à l'inventaire";render();if(!op){loadAdmin();regRef();regLoad()}};
 async function loadAdmin(){if(me.role!=="admin")return;
  const [dc,pr]=await Promise.all([sb.from("demandes_compte").select("*").order("created_at",{ascending:false}),sb.from("profiles").select("*").order("created_at",{ascending:false})]);
  const pm=Object.fromEntries((pr.data||[]).map(u=>[(u.email||"").toLowerCase(),u]));
@@ -346,10 +346,44 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.3.1",environnement:ENV,date:new Date().toISOString()};
- try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.4.0",environnement:ENV,date:new Date().toISOString()};
+ try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};
+
+// ===== REGISTRE DES MODIFICATIONS (à reporter dans AS-Tech) =====
+const ASTF=[["proprietaire","Gestion"],["code","Code"],["nom","Désignation"],["numero","Numéro(s)"],["adresse","Adresse"],["commune","Ville"],["ref_cadastrale","Référence cadastrale"],["genre","Genre"],["typologie","Usage / Typologie."],["parent","Parent"],["erp","ERP"],["latitude","Latitude"],["longitude","Longitude"]];
+const ASTL=Object.fromEntries(ASTF),SMFL={categorie_site:"Catégorie (SportMap)",secteur:"Secteur (SportMap)",code_postal:"Code postal (SportMap)",usage:"Usage (SportMap)",fonction_comptable:"Fonction comptable (SportMap)",sous_fonction:"Sous-fonction (SportMap)",contact_nom:"Contact (SportMap)",contact_tel:"Téléphone (SportMap)",acces:"Accès (SportMap)",notes:"Notes (SportMap)",actif:"Actif (SportMap)",verifie_le:"Vérifié sur place le (SportMap)",gps_precision:"Précision GPS en m (SportMap)"};
+const RACT={creation:"Création",modification:"Modification",suppression:"Suppression"};
+const champLab=k=>k?ASTL[k]||SMFL[k]||k:"—";
+function astVal(k,v){if(v==null||v==="")return "";if(k==="proprietaire")return v==="metropole"?"METROPOLE":"VILLE";if(k==="erp")return v===true||v==="true"?"1":"0";
+ if(k==="typologie"){const t=TYPO.find(x=>x.code===v);return t?`${t.code} / ${t.designation}`:String(v)}if(k==="categorie_site")return SCAT[v]||v;if(k==="secteur")return SSEC[v]||v;if(k==="actif")return v===true||v==="true"?"Oui":"Non";if(k==="verifie_le")return dDay(v);return String(v)}
+let REG=[];
+async function regRef(){const {data}=await sb.from("sites_reference").select("date_reference").limit(1);$("rref").textContent=data&&data[0]?tlTime(data[0].date_reference):"— (exécuter migration_1_4_0_registre.sql)"}
+async function regLoad(){if(!staff())return;const m=$("rmsg");m.style.color="";m.textContent="Chargement…";const du=$("r_du").value,au=$("r_au").value;
+ const mk=()=>{let q=sb.from("modifications").select("*").order("id");if(du)q=q.gte("created_at",new Date(du+"T00:00:00").toISOString());if(au){const d=new Date(au+"T00:00:00");d.setDate(d.getDate()+1);q=q.lt("created_at",d.toISOString())}
+  if($("r_nr").checked)q=q.is("reporte_le",null);if(!$("r_sql").checked)q=q.eq("source","appli");if($("r_as").checked)q=q.or(`champ.in.(${ASTF.map(x=>x[0]).join(",")}),action.eq.suppression`);return q};
+ let rows=[];for(let i=0;;i+=1000){const {data,error}=await mk().range(i,i+999);if(error){m.textContent=errMsg(error);REG=[];regRender();return}rows=rows.concat(data);if(data.length<1000)break}
+ const q=norm($("r_q").value);REG=q?rows.filter(r=>norm(r.code+" "+r.designation).includes(q)):rows;m.textContent="";regRender()}
+function regRender(){const n=new Set(REG.map(r=>r.code)).size;$("r_n").textContent=REG.length?`${REG.length} modification(s) sur ${n} bien(s)${REG.length>1000?" – seules les 1 000 plus récentes sont affichées, les exports contiennent tout":""}.`:"Aucune modification pour ces critères.";
+ $("rrows").innerHTML=REG.slice(-1000).reverse().map(r=>`<tr><td class="nw">${tlTime(r.created_at)}</td><td class="nw">${esc(r.code||"")}</td><td>${esc(r.designation||"")}</td><td>${RACT[r.action]||esc(r.action)}</td><td>${esc(champLab(r.champ))}</td><td>${esc(astVal(r.champ,r.ancienne_valeur))}</td><td><b>${esc(astVal(r.champ,r.nouvelle_valeur))}</b></td><td>${esc(r.auteur||"")}${r.source==="sql"?" (SQL)":""}</td><td class="nw">${r.reporte_le?dDay(r.reporte_le):""}</td></tr>`).join("")}
+function csvDl(name,head,lines){const q=v=>{v=v==null?"":String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+[head,...lines].map(l=>l.map(q).join(";")).join("\r\n")],{type:"text/csv;charset=utf-8"}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3)}
+$("r_go").onclick=regLoad;["r_nr","r_as","r_sql"].forEach(i=>$(i).onchange=regLoad);
+$("r_x1").onclick=()=>{if(!REG.length){$("rmsg").textContent="Rien à exporter : cliquez d'abord sur Afficher.";return}
+ csvDl(`modifications_detail_${today()}.csv`,["Date","Code","Désignation","Action","Champ","Ancienne valeur","Nouvelle valeur","Modifié par","Source","Reporté dans AS-Tech le"],
+  REG.map(r=>[tlTime(r.created_at),r.code,r.designation,RACT[r.action]||r.action,champLab(r.champ),astVal(r.champ,r.ancienne_valeur),astVal(r.champ,r.nouvelle_valeur),r.auteur,r.source,r.reporte_le?tlTime(r.reporte_le):""]))};
+$("r_x2").onclick=()=>{if(!REG.length){$("rmsg").textContent="Rien à exporter : cliquez d'abord sur Afficher.";return}
+ const by=new Map();REG.forEach(r=>{const k=r.code||("site "+r.site_id);if(!by.has(k))by.set(k,[]);by.get(k).push(r)});
+ const lines=[...by.entries()].sort((a,b)=>String(a[0]).localeCompare(String(b[0]),"fr",{numeric:true})).map(([k,l])=>{const last=l[l.length-1],act=l.some(r=>r.action==="suppression")?"suppression":l.some(r=>r.action==="creation")?"creation":"modification";
+  const s=sites.find(x=>x.id===last.site_id),ch=[...new Set(l.map(r=>champLab(r.champ)).filter(c=>c!=="—"))].join(", ");
+  const vals=act==="suppression"||!s?ASTF.map(([f])=>f==="code"?last.code:f==="nom"?last.designation:""):ASTF.map(([f])=>astVal(f,s[f]));
+  return [RACT[act],ch,...vals,tlTime(last.created_at),[...new Set(l.map(r=>r.auteur))].join(", ")]});
+ csvDl(`modifications_pour_AS-Tech_${today()}.csv`,["Action","Champs modifiés",...ASTF.map(x=>x[1]),"Dernière modification","Modifié par"],lines)};
+$("r_mk").onclick=async()=>{const ids=REG.filter(r=>!r.reporte_le).map(r=>r.id),m=$("rmsg");m.style.color="";if(!ids.length){m.textContent="Aucune modification à marquer : cliquez d'abord sur Afficher.";return}
+ if(!confirm(`Marquer ces ${ids.length} modification(s) comme reportées dans AS-Tech ? Elles ne seront plus proposées dans la liste « pas encore reportées ».`))return;let n=0;
+ for(let i=0;i<ids.length;i+=500){const {data,error}=await sb.rpc("marquer_reportees",{p_ids:ids.slice(i,i+500)});if(error){m.textContent=errMsg(error);return}n+=data||0}
+ await regLoad();m.style.color="var(--ok)";m.textContent=`${n} modification(s) marquée(s) comme reportée(s) dans AS-Tech.`};
 
 // fermeture des fenêtres en cliquant à côté (sauf saisie en cours)
 document.querySelectorAll("dialog").forEach(d=>{if(d.id==="dPw"||d.id==="dEd")return;d.addEventListener("click",e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()})});
