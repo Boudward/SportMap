@@ -1,5 +1,5 @@
 -- =====================================================================================
--- INVENTAIRE DES SITES – schéma complet 1.4.0 (15/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
+-- INVENTAIRE DES SITES – schéma complet 1.4.1 (15/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
 -- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
 -- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
 -- audit_log, fonction marquer_connexion, bucket privé « photos ».
@@ -73,7 +73,7 @@ insert into public.typologies (code, designation, ordre) values
 -- ---------- Sites ----------
 create table public.sites (
   id bigint generated always as identity primary key,
-  code text unique,                      -- code AS-Tech
+  code text unique,                      -- code AS-Tech, ou code provisoire P001… attribué par la base
   nom text not null,                     -- désignation
   proprietaire text not null default 'ville' check (proprietaire in ('ville','metropole')),  -- gestion
   categorie_site text not null default 'autre' check (categorie_site in ('gymnase','salle_sports','stade','peps','boulodrome','autre')),
@@ -107,12 +107,20 @@ create index sites_commune_idx on public.sites (commune);
 create index sites_parent_idx on public.sites (parent);
 
 -- Contrôles côté base : le référent comptable ne modifie que l'imputation ; seuls admin et responsable (dés)activent un site.
+create sequence if not exists public.sites_code_provisoire_seq;
+
 create or replace function public.sites_avant_maj() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare k text[] := array['fonction_comptable','sous_fonction','maj_par','maj_par_nom','updated_at'];
 begin
   new.updated_at := now();
   if auth.uid() is not null then new.maj_par := auth.uid(); end if;
+  if tg_op = 'INSERT' then
+    new.code := nullif(trim(new.code), '');
+    if new.code is null or (auth.uid() is not null and not public.est_staff()) then
+      new.code := 'P' || lpad(nextval('public.sites_code_provisoire_seq')::text, 3, '0');
+    end if;
+  end if;
   if tg_op = 'UPDATE' then
     if auth.uid() is not null and not public.est_editeur() and (to_jsonb(new) - k) is distinct from (to_jsonb(old) - k) then
       raise exception 'sites_comptable_seul';
@@ -120,9 +128,16 @@ begin
     if auth.uid() is not null and new.actif is distinct from old.actif and not public.est_staff() then
       raise exception 'permission denied: activation du site';
     end if;
+    if auth.uid() is not null and new.code is distinct from old.code and not public.est_staff() then
+      raise exception 'sites_code_reserve';
+    end if;
+    if nullif(trim(new.code), '') is null then
+      raise exception 'sites_code_obligatoire';
+    end if;
   end if;
   return new;
 end $$;
+
 create trigger sites_avant_maj before insert or update on public.sites for each row execute function public.sites_avant_maj();
 
 -- ---------- Photos (même principe que Stades 3M) ----------
