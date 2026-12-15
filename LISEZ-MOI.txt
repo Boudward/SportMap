@@ -1,9 +1,9 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.1.0 (14/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.1.1 (15/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte (bleu-vert / brique). Une seule base : la production.
 
 Racine du dépôt (publiée par GitHub Pages, HTTPS obligatoire pour la localisation des téléphones) :
-  index.html, app.js, style.css, sw.js, manifest.webmanifest, favicon.png, icon-180/192/512.png
+  index.html, app.js, style.css, sw.js, manifest.webmanifest, logo.png, favicon.png, icon-180/192/512.png
   config.js            adresse et clé publique (anon) de la base Supabase de production : À COMPLÉTER.
                        Centre de la carte : Montpellier (window.SI_CARTE).
   notices/             trois notices : référent technique, administrateur, consultation.
@@ -43,3 +43,4 @@ Mise en service :
 Version 1.1.0 (14/12/2026) : champs du recensement AS-Tech. « Propriétaire » devient « Gestion » (Ville / Métropole) ;
   Désignation, Numéro(s), Ville, Référence cadastrale, Genre, Usage, Typologie, Parent, ERP visibles dans la fiche,
   modifiables, inclus dans la recherche et l'export CSV ; filtre ERP.
+Version 1.1.1 (15/12/2026) : logo SportMap (en-tête, page de connexion, favicon, icônes de l'application installée).
