@@ -1,5 +1,5 @@
 -- =====================================================================================
--- INVENTAIRE DES SITES – schéma complet 1.4.1 (15/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
+-- INVENTAIRE DES SITES – schéma complet 1.5.0 (15/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
 -- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
 -- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
 -- audit_log, fonction marquer_connexion, bucket privé « photos ».
@@ -93,7 +93,9 @@ create table public.sites (
   contact_nom text, contact_tel text,
   acces text,                            -- clés, codes, horaires
   notes text,
-  actif boolean not null default true,
+  actif boolean not null default true,   -- faux = équipement révoqué (plus visible)
+  motif_revocation text check (motif_revocation in ('non_sportif','supprime')),
+  revoque_le timestamptz, revoque_par_nom text,
   verifie_le timestamptz,                -- dernière vérification sur place
   verifie_par uuid references public.profiles(id) on delete set null,
   verifie_par_nom text,
@@ -101,7 +103,8 @@ create table public.sites (
   maj_par_nom text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint sites_gps_coherent check ((latitude is null) = (longitude is null))
+  constraint sites_gps_coherent check ((latitude is null) = (longitude is null)),
+  constraint sites_revocation_motif check (actif or motif_revocation is not null)
 );
 create index sites_commune_idx on public.sites (commune);
 create index sites_parent_idx on public.sites (parent);
@@ -112,6 +115,7 @@ create sequence if not exists public.sites_code_provisoire_seq;
 create or replace function public.sites_avant_maj() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare k text[] := array['fonction_comptable','sous_fonction','maj_par','maj_par_nom','updated_at'];
+        a text;
 begin
   new.updated_at := now();
   if auth.uid() is not null then new.maj_par := auth.uid(); end if;
@@ -125,14 +129,21 @@ begin
     if auth.uid() is not null and not public.est_editeur() and (to_jsonb(new) - k) is distinct from (to_jsonb(old) - k) then
       raise exception 'sites_comptable_seul';
     end if;
-    if auth.uid() is not null and new.actif is distinct from old.actif and not public.est_staff() then
-      raise exception 'permission denied: activation du site';
-    end if;
-    if auth.uid() is not null and new.code is distinct from old.code and not public.est_staff() then
+    if auth.uid() is not null and new.code is distinct from old.code then
       raise exception 'sites_code_reserve';
     end if;
     if nullif(trim(new.code), '') is null then
       raise exception 'sites_code_obligatoire';
+    end if;
+    if new.actif is distinct from old.actif then
+      if not new.actif then                                  -- révocation
+        if new.motif_revocation is null then raise exception 'sites_revocation_motif'; end if;
+        select nullif(trim(coalesce(prenom,'') || ' ' || coalesce(nom,'')), '') into a from public.profiles where id = auth.uid();
+        new.revoque_le := now(); new.revoque_par_nom := coalesce(a, 'Requête SQL');
+      else                                                   -- rétablissement
+        if auth.uid() is not null and not public.est_staff() then raise exception 'sites_retablir_reserve'; end if;
+        new.motif_revocation := null; new.revoque_le := null; new.revoque_par_nom := null;
+      end if;
     end if;
   end if;
   return new;
@@ -310,7 +321,7 @@ declare
   o jsonb := case when tg_op <> 'INSERT' then to_jsonb(old) end;
   n jsonb := case when tg_op <> 'DELETE' then to_jsonb(new) end;
   r jsonb := coalesce(n, o);
-  techniques text[] := array['id','created_at','updated_at','maj_par','maj_par_nom','verifie_par','verifie_par_nom','gps_releve_le'];
+  techniques text[] := array['id','created_at','updated_at','maj_par','maj_par_nom','verifie_par','verifie_par_nom','gps_releve_le','revoque_le','revoque_par_nom'];
   k text; a text; src text := 'appli';
   act text := case tg_op when 'INSERT' then 'creation' when 'UPDATE' then 'modification' else 'suppression' end;
 begin
