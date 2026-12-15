@@ -1,3 +1,6 @@
+-- !!! ARCHIVE – NE PLUS EXÉCUTER (15/12/2026) !!!
+-- Import du 14/12/2026, remplacé : il rangeait le code de typologie dans « usage » (corrigé par migration_1_3_0_typologies.sql)
+-- et il recréerait les 14 sites non bâtis supprimés par import_nonbati_2026_12_15.sql (dont des doublons).
 -- =====================================================================================
 -- SPORTMAP – import du recensement du patrimoine AS-Tech (export de décembre 2026) – REQUÊTE 2 / 2
 -- 399 sites. À exécuter dans Supabase > SQL Editor APRÈS migration_1_1_0_patrimoine.sql.

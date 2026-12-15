@@ -1,5 +1,5 @@
 -- =====================================================================================
--- INVENTAIRE DES SITES – schéma complet 1.1.0 (14/12/2026) – inclut les champs du recensement AS-Tech
+-- INVENTAIRE DES SITES – schéma complet 1.3.0 (15/12/2026) – champs du recensement AS-Tech, liste des typologies
 -- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
 -- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
 -- audit_log, fonction marquer_connexion, bucket privé « photos ».
@@ -62,16 +62,24 @@ $$;
 create table public.parametres (cle text primary key, valeur text);
 insert into public.parametres (cle, valeur) values ('photo_max_octets', '409600');
 
+-- ---------- Typologies ----------
+create table public.typologies (code text primary key, designation text not null, ordre integer not null default 0);
+insert into public.typologies (code, designation, ordre) values
+  ('ASSOC','LOCAL ASSOCIATIF',1),('LOCLOG','LOCAL LOGISTIQUE',2),('LOCSTO','LOCAL DE STOCKAGE',3),
+  ('PISCINE','PISCINE',4),('SPORT','SALLE DE SPORT',5),('TERR SPOR','TERRAIN OU PLATEAU SPORTIF',6);
+
 -- ---------- Sites ----------
 create table public.sites (
   id bigint generated always as identity primary key,
   code text unique,                      -- code AS-Tech
   nom text not null,                     -- désignation
-  proprietaire text not null default 'ville' check (proprietaire in ('ville','metropole')),  -- gestion
+  proprietaire text check (proprietaire in ('ville','metropole')),  -- gestion (peut rester vide)
   categorie_site text not null default 'autre' check (categorie_site in ('gymnase','salle_sports','stade','peps','boulodrome','autre')),
   secteur text check (secteur in ('est','ouest')),
   numero text, adresse text, code_postal text, commune text,
-  ref_cadastrale text, genre text, usage text, typologie text,
+  ref_cadastrale text, genre text,
+  usage text,                            -- liste de valeurs à définir
+  typologie text,                        -- code de la table typologies (un code hors liste reste possible)
   parent text,                           -- ensemble parent (AS-Tech)
   erp boolean not null default false,    -- établissement recevant du public
   latitude double precision check (latitude between -90 and 90),
@@ -199,6 +207,7 @@ alter table public.sites             enable row level security;
 alter table public.photos            enable row level security;
 alter table public.photos_supprimees enable row level security;
 alter table public.audit_log         enable row level security;
+alter table public.typologies        enable row level security;
 
 create policy profiles_lecture on public.profiles for select to authenticated using (id = auth.uid() or public.mon_role() is not null);
 create policy profiles_admin   on public.profiles for update to authenticated using (public.est_admin()) with check (public.est_admin());
@@ -228,6 +237,9 @@ create policy phsup_lecture on public.photos_supprimees for select to authentica
 create policy phsup_suppr   on public.photos_supprimees for delete to authenticated using (public.est_staff());
 
 create policy audit_lecture on public.audit_log for select to authenticated using (public.est_admin());
+
+create policy typologies_lecture on public.typologies for select to authenticated using (public.mon_role() is not null);
+create policy typologies_admin   on public.typologies for all    to authenticated using (public.est_admin()) with check (public.est_admin());
 
 grant usage on schema public to anon, authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
