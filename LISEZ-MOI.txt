@@ -1,6 +1,6 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.1.1 (15/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.2.0 (15/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
-avec une charte graphique distincte (bleu-vert / brique). Une seule base : la production.
+avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
 Racine du dépôt (publiée par GitHub Pages, HTTPS obligatoire pour la localisation des téléphones) :
   index.html, app.js, style.css, sw.js, manifest.webmanifest, logo.png, favicon.png, icon-180/192/512.png
@@ -44,3 +44,6 @@ Version 1.1.0 (14/12/2026) : champs du recensement AS-Tech. « Propriétaire » 
   Désignation, Numéro(s), Ville, Référence cadastrale, Genre, Usage, Typologie, Parent, ERP visibles dans la fiche,
   modifiables, inclus dans la recherche et l'export CSV ; filtre ERP.
 Version 1.1.1 (15/12/2026) : logo SportMap (en-tête, page de connexion, favicon, icônes de l'application installée).
+Version 1.2.0 (15/12/2026) : charte aux couleurs de Google Maps (en-tête blanc, boutons bleus arrondis, cartes ombrées,
+  repères de catégories dans la palette Google) ; logo passé en rouge monochrome.
+  Logo en couleurs conservé dans le dossier logo/ (logo_couleur.png détouré, logo_couleur_original.jpg d'origine).

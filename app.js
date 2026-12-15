@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.1.1 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.2.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -12,7 +12,7 @@ const NOTICE = {admin:"notices/notice_administrateur.html",responsable_service:"
 const ED=["admin","responsable_service","referent_technique"], STAFF=["admin","responsable_service"];
 const SPROP={ville:"Ville",metropole:"Métropole"}, SSEC={est:"Est",ouest:"Ouest"};
 const SCAT={gymnase:"Gymnase",salle_sports:"Salle de sports",stade:"Stade",peps:"PEPS",boulodrome:"Boulodrome",autre:"Autre"};
-const CCOL={gymnase:"#2457c5",salle_sports:"#7a3fd1",stade:"#1d8a4e",peps:"#d2601a",boulodrome:"#a88300",autre:"#5d6e77"},CMET="#c0266d";
+const CCOL={gymnase:"#1a73e8",salle_sports:"#9334e6",stade:"#188038",peps:"#e8710a",boulodrome:"#f9ab00",autre:"#5f6368"},CMET="#d01884"; // palette Google
 const CENTRE=(window.SI_CARTE&&window.SI_CARTE.centre)||[43.6108,3.8767],ZOOM=(window.SI_CARTE&&window.SI_CARTE.zoom)||12; // Montpellier
 let me, sites=[], tab="l", POS=null, SORT={k:"nom",d:1};
 const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -201,7 +201,7 @@ function drawMap(list){if(!LOK()){$("map").innerHTML='<div class="nomap">La cart
  setTimeout(()=>MAP.invalidateSize(),30);if(!FIT&&g.length){FIT=true;MAP.fitBounds(g,{padding:[30,30],maxZoom:15})}}
 $("near").onclick=()=>{if(!navigator.geolocation){alert("Géolocalisation indisponible sur cet appareil.");return}$("f_n").textContent="Recherche de votre position…";
  navigator.geolocation.getCurrentPosition(p=>{POS=[p.coords.latitude,p.coords.longitude];SORT={k:"dist",d:1};render();
-  if(LOK()&&MAP){if(MEMK)MAP.removeLayer(MEMK);MEMK=L.circleMarker(POS,{radius:8,color:"#fff",weight:3,fillColor:"#0d5c63",fillOpacity:1}).addTo(MAP).bindTooltip("Vous êtes ici");MAP.setView(POS,14)}},
+  if(LOK()&&MAP){if(MEMK)MAP.removeLayer(MEMK);MEMK=L.circleMarker(POS,{radius:8,color:"#fff",weight:3,fillColor:"#1a73e8",fillOpacity:1}).addTo(MAP).bindTooltip("Vous êtes ici");MAP.setView(POS,14)}},
   ()=>{alert("Position refusée ou introuvable. Autorisez la localisation pour ce site dans le navigateur.");render()},{enableHighAccuracy:true,timeout:15000})};
 
 // ===== FICHE D'UN SITE =====
@@ -246,7 +246,7 @@ function mapEInit(){if(!LOK()){$("mapE").innerHTML='<div class="nomap">Carte ind
  if(!MAPE){MAPE=L.map("mapE").setView(CENTRE,ZOOM);fonds(MAPE);MAPE.on("click",e=>setLL(e.latlng.lat,e.latlng.lng,null))}setTimeout(()=>MAPE.invalidateSize(),60)}
 function edLL(){const la=parseFloat(String($("ed_la").value).replace(",",".")),lo=parseFloat(String($("ed_lo").value).replace(",","."));return isNaN(la)||isNaN(lo)?null:[la,lo]}
 function edMk(){if(!MAPE)return;const ll=edLL();if(!ll){if(MKE){MAPE.removeLayer(MKE);MKE=null}MAPE.setView(CENTRE,ZOOM);return}
- if(!MKE){MKE=L.marker(ll,{draggable:true,icon:pinIcon("#b4461f",true)}).addTo(MAPE);MKE.on("dragend",e=>{const p=e.target.getLatLng();setLL(p.lat,p.lng,null,true)})}else MKE.setLatLng(ll);MAPE.setView(ll,Math.max(MAPE.getZoom(),17))}
+ if(!MKE){MKE=L.marker(ll,{draggable:true,icon:pinIcon("#ea4335",true)}).addTo(MAPE);MKE.on("dragend",e=>{const p=e.target.getLatLng();setLL(p.lat,p.lng,null,true)})}else MKE.setLatLng(ll);MAPE.setView(ll,Math.max(MAPE.getZoom(),17))}
 function setLL(la,lo,acc,keepView){$("ed_la").value=la.toFixed(6);$("ed_lo").value=lo.toFixed(6);ED_ACC=acc==null?null:Math.round(acc);if(!keepView)edMk()}
 $("ed_la").oninput=$("ed_lo").oninput=()=>{ED_ACC=null;edMk()};
 $("ed_gps").onclick=()=>GPSW===null?gpsStart():gpsStop(true);
@@ -339,7 +339,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.1.1",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.2.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","parametres",...(PH()?["photos"]:[]),"audit_log"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};
