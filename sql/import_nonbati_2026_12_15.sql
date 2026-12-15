@@ -11,11 +11,10 @@
 --  Les sites bâtis ne sont pas touchés. Tout se fait d'un bloc : en cas d'erreur, rien n'est modifié.
 --
 -- Contenu de l'export :
---  * Typologie = code AS-Tech. Hors de la liste des 6 typologies : PARKING (4), BOULODROME (4), STAD (2),
---    importées telles quelles, à reclasser.
---  * Gestion vide dans l'export, laissée vide : 1579, 1634, 1653, 755.
+--  * Typologie = code AS-Tech (tous présents dans la liste des typologies).
+--  * Gestion vide dans l'export, mise à « ville » (confirmé) : 1579, 1634, 1653, 755.
 --  * Numéro « 0 » -> vide (64).  ERP : 1 -> vrai, 0 -> faux.  Sans coordonnées : 69.
---  * Coordonnées illisibles, laissées vides : 43812.  Inversées : 0.
+--  * Coordonnées illisibles ou erronées, laissées vides : 43812.  Inversées : 0.
 --  * Catégorie des nouveaux sites, déduite de la désignation puis de la typologie :
 --    autre 148, boulodrome 36, peps 3, salle_sports 1, stade 11 (sur l'ensemble de l'export).
 -- =====================================================================================
@@ -69,7 +68,7 @@ insert into nb_src values
 ('1575','ville','STADE LOUIS COMBETTES RUE DU PILORY','1946','RUE DU PILORY',null,'KZ0308','NB / NON BATI','TERR SPOR','PILORY',false,43.617957277877274,3.8294779465501736,'stade'),
 ('1577','ville','BOULODROME TASTAVIN','581','AV DE VILLENEUVE-ANGOULEME','MONTPELLIER','ES0146','NB / NON BATI','TERR SPOR','MAURICE BONAFOS',false,43.596561,3.869384,'boulodrome'),
 ('1578','ville','BOULODROME ASTRUC CLEMENTVILLE','4','RUE DES CORONILLES','MONTPELLIER','KR0512','NB / NON BATI','TERR SPOR','CORONILLES CLEMENTVILLE',false,null,null,'boulodrome'),
-('1579',null,'BOULODROME MARTELLE','110','RUE DU PONT DE LAVERUNE','MONTPELLIER','IL incomplet','NB / NON BATI','BOULODROME','PONT DE LAVERUNE',false,null,null,'boulodrome'),
+('1579','ville','BOULODROME MARTELLE','110','RUE DU PONT DE LAVERUNE','MONTPELLIER','IL incomplet','NB / NON BATI','BOULODROME','PONT DE LAVERUNE',false,null,null,'boulodrome'),
 ('1580','ville','TERRAIN FOOT MAS DE NEUVILLE','450','AVENUE DU CHATEAU D''O','MONTPELLIER','MY0349','NB / NON BATI','TERR SPOR','MAS DE NEUVILLE',false,43.62668268469353,3.8411730804051945,'autre'),
 ('1581','ville','BOULODROME MAS DE NEUVILLE','450','AVENUE DU CHATEAU D''O','MONTPELLIER','MY0349','NB / NON BATI','TERR SPOR','MAS DE NEUVILLE',false,43.62657706150708,3.840920629,'boulodrome'),
 ('1582','ville','BOULODROME LES ARTS','32','RUE DE LA CAVALERIE','MONTPELLIER','CD0522 CD0533','NB / NON BATI','TERR SPOR','LES ARTS',false,null,null,'boulodrome'),
@@ -82,14 +81,14 @@ insert into nb_src values
 ('1599','ville','ENSEMBLE TERRAINS DE TENNIS - GRAMMONT','2733','AVENUE ALBERT EINSTEIN','MONTPELLIER',null,'NB / NON BATI','TERR SPOR','GRAMMONT',false,43.6123157997409,3.92440381351006,'autre'),
 ('1616','ville','TENNIS LA RAUZE','419','AV DOCTEUR J. FOURCADE','MONTPELLIER',null,'NB / NON BATI','TERR SPOR','C. BEAL / RAUZE - AIGUERELLES',false,null,null,'autre'),
 ('1633','ville','PARKING BATTEUX','207','R FRANCOIS-JOSEPH GOSSEC','MONTPELLIER','OB0049 OB0050','NB / NON BATI','PARKING','GAROSUD quartier - GAROSUD BATTEUX',true,43.5741511105633,3.85639649829507,'autre'),
-('1634',null,'TERRAINS DE FOOT MHSC - GRAMMONT','2733','AVENUE ALBERT EINSTEIN','MONTPELLIER',null,'NB / NON BATI','TERR SPOR','GRAMMONT',false,null,null,'autre'),
+('1634','ville','TERRAINS DE FOOT MHSC - GRAMMONT','2733','AVENUE ALBERT EINSTEIN','MONTPELLIER',null,'NB / NON BATI','TERR SPOR','GRAMMONT',false,null,null,'autre'),
 ('1641','ville','BOULODROME LEON CAZAL','237','ROUTE DE VAUGUIERES','MONTPELLIER','DL0013','NB / NON BATI','TERR SPOR','LEON CAZAL - RTE DE VAUGUIERES',false,null,null,'boulodrome'),
 ('1643','ville','TENNIS LEON CAZAL 1/2/3/4/5','237','ROUTE DE VAUGUIERES','MONTPELLIER','DL0013','NB / NON BATI','TERR SPOR','LEON CAZAL - RTE DE VAUGUIERES',false,43.60602917935405,3.9059228510295876,'autre'),
 ('1644','ville','TENNIS LEON CAZAL 6/7/8/9','237','ROUTE DE VAUGUIERES','MONTPELLIER','DL0013','NB / NON BATI','TERR SPOR','LEON CAZAL - RTE DE VAUGUIERES',false,null,null,'autre'),
 ('1647','ville','BOULODROME TOURNEZY',null,'AVENUE DE MAURIN','MONTPELLIER','ES0033','NB / NON BATI','TERR SPOR','TOURNEZY',false,null,null,'boulodrome'),
 ('1648','ville','PARKING BATTEUX MUC','207','R FRANCOIS-JOSEPH GOSSEC','MONTPELLIER','OB0049 OB0050','NB / NON BATI','PARKING','GAROSUD quartier - GAROSUD BATTEUX',true,43.5749280414805,3.85537579375547,'autre'),
 ('1649','ville','PEPS SAINT MARTIN',null,'RUE JEAN VACHET','MONTPELLIER','DV0527','NB / NON BATI','TERR SPOR','VACHET',false,43.59201613270263,3.8853074390904982,'peps'),
-('1653',null,'BOULODROME ST-PRIEST',null,'RUE BILLIE HOLIDAY','MONTPELLIER','TK0046','NB / NON BATI','BOULODROME','BILLIE HOLYDAY',false,null,null,'boulodrome'),
+('1653','ville','BOULODROME ST-PRIEST',null,'RUE BILLIE HOLIDAY','MONTPELLIER','TK0046','NB / NON BATI','BOULODROME','BILLIE HOLYDAY',false,null,null,'boulodrome'),
 ('1657','ville','PLATEAU SPORTIF CLOS DES ORANGERS',null,'RUE DE L''ESCOUTADOU','MONTPELLIER','IK0176','NB / NON BATI','TERR SPOR','LAVANDIN - ESTANOVE',false,null,null,'autre'),
 ('1659','ville','TERRAIN FOOT CLAUDE BEAL HONNEUR','419','AV DOCTEUR J. FOURCADE','MONTPELLIER',null,'NB / NON BATI','TERR SPOR','C. BEAL / RAUZE - AIGUERELLES',true,null,null,'autre'),
 ('1660','ville','MULTISPORTS VAL DE CROZE','401','RUE GUSTAVE FLAUBERT','MONTPELLIER','PD0065','NB / NON BATI','TERR SPOR','VAL DE CROZE',false,43.59475651122044,3.8450477532211624,'autre'),
@@ -195,7 +194,7 @@ insert into nb_src values
 ('748','ville','BI-CROSS C. BEAL - LA RAUZE','419','AV DOCTEUR J. FOURCADE','MONTPELLIER','DN0135','NB / NON BATI','TERR SPOR','C. BEAL / RAUZE - AIGUERELLES',false,null,null,'autre'),
 ('750','ville','BOULODROME MONTMAUR',null,'ROUTE DE MENDE','MONTPELLIER',null,'NB / NON BATI','TERR SPOR','MENDE',false,null,null,'boulodrome'),
 ('753','ville','PARCOURS SPORTIF MONTMAUR',null,'AVENUE AGROPOLIS','MONTPELLIER',null,'NB / NON BATI','TERR SPOR','MONTMAUR',false,null,null,'autre'),
-('755',null,'JEUX LYONNAIS ANTOINE PERRIER','6','RUE BOUSSINESQ','MONTPELLIER','KR','NB / NON BATI','TERR SPOR','BOUSSINESQ - SQUARE & BOULODROME BOUSSINESQ',false,null,null,'autre'),
+('755','ville','JEUX LYONNAIS ANTOINE PERRIER','6','RUE BOUSSINESQ','MONTPELLIER','KR','NB / NON BATI','TERR SPOR','BOUSSINESQ - SQUARE & BOULODROME BOUSSINESQ',false,null,null,'autre'),
 ('758','ville','BOULODROME ESPLANADE CELLENEUVE',null,'ESPLANADE DE CELLENEUVE','MONTPELLIER','LM0193','NB / NON BATI','TERR SPOR','ANTONIN CHAULIAC',false,43.6134388671541,3.83061008068352,'boulodrome'),
 ('762','ville','BOULODROME ARCEAUX 2',null,'BOULEVARD DES ARCEAUX','MONTPELLIER','KL','NB / NON BATI','TERR SPOR','ARCEAUX',false,43.61161711845593,3.86144452335762,'boulodrome'),
 ('763','ville','BOULODROME ARCEAUX 1',null,'BOULEVARD DES ARCEAUX','MONTPELLIER','KL','NB / NON BATI','TERR SPOR','ARCEAUX',false,null,null,'boulodrome'),

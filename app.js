@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.3.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.3.1 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -152,7 +152,7 @@ $("rfr").onclick=load;
 
 // ===== FILTRES, LISTE, CARTE =====
 function fillFilters(){const keep=["f_p","f_c","f_s","f_m"].map(i=>$(i).value);
- $("f_p").innerHTML=opts(SPROP,"Ville et Métropole")+'<option value="-">Non renseignée</option>';$("f_c").innerHTML=opts(SCAT,"Toutes");$("f_s").innerHTML=opts(SSEC,"Tous")+'<option value="-">Sans secteur</option>';
+ $("f_p").innerHTML=opts(SPROP,"Ville et Métropole");$("f_c").innerHTML=opts(SCAT,"Toutes");$("f_s").innerHTML=opts(SSEC,"Tous")+'<option value="-">Sans secteur</option>';
  const com=[...new Set(sites.map(s=>s.commune).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
  $("f_m").innerHTML='<option value="">Toutes</option>'+com.map(c=>`<option>${esc(c)}</option>`).join("");
  $("dlCom").innerHTML=com.map(c=>`<option value="${esc(c)}">`).join("");
@@ -346,7 +346,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.3.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.3.1",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};

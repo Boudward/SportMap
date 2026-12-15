@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.3.0 (15/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.3.1 (15/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -17,8 +17,10 @@ Hors application :
   sql/migration_1_3_0_typologies.sql   liste des typologies ; « typologie » contient le code AS-Tech ; gestion facultative.
   sql/import_nonbati_2026_12_15.sql    remplace les sites non bâtis par l'export AS-Tech du 15/12/2026 (199 sites),
                                        en conservant le travail fait dans l'appli sur les sites qui restent.
+  sql/migration_1_3_1_corrections.sql  À EXÉCUTER EN DERNIER : 7 typologies ajoutées (13 au total), gestion « ville » pour
+                                       les 4 équipements sans gestion et champ de nouveau obligatoire, coordonnées du site 43812 effacées.
   sql/archives/                        anciens imports, à ne plus exécuter.
-  sql/schema_complet_1_3_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
+  sql/schema_complet_1_3_1.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
                                  profiles, demandes_compte, parametres, sites, photos, photos_supprimees, audit_log,
                                  droits (RLS) par rôle, bucket privé « photos ».
                                  Fin du fichier : requête pour désigner le premier administrateur.
@@ -35,7 +37,7 @@ Rôles :
 Le contrôle est fait par la base (RLS et déclencheurs), pas seulement par l'interface.
 
 Mise en service :
-  1. Supabase : exécuter sql/schema_complet_1_3_0.sql (base vierge) ;
+  1. Supabase : exécuter sql/schema_complet_1_3_1.sql (base vierge) ;
      Authentication > URL Configuration : Site URL = https://boudward.github.io/SportMap/ (et l'ajouter aux Redirect URLs).
   2. Compléter config.js (Project URL + clé anon).
   3. GitHub : Settings > Pages > Deploy from a branch > main / (root).
@@ -52,3 +54,5 @@ Version 1.2.0 (15/12/2026) : charte aux couleurs de Google Maps (en-tête blanc,
 Version 1.3.0 (15/12/2026) : liste des typologies (table typologies) ; la typologie se choisit dans une liste déroulante
   et sert de filtre ; un code hors liste importé d'AS-Tech reste affiché « (hors liste) » ; gestion facultative
   (filtre « Non renseignée ») ; mise à jour des sites non bâtis par l'export AS-Tech du 15/12/2026.
+Version 1.3.1 (15/12/2026) : 13 typologies (ajout de BOULODROME, BUR, COMMERCE, LOCTECH, LOGEM, PARKING, STAD) ;
+  gestion de nouveau obligatoire (4 équipements sans gestion rattachés à la Ville) ; coordonnées du site 43812 effacées.

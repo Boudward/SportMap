@@ -16,7 +16,14 @@ insert into public.typologies (code, designation, ordre) values
   ('LOCSTO',    'LOCAL DE STOCKAGE',          3),
   ('PISCINE',   'PISCINE',                    4),
   ('SPORT',     'SALLE DE SPORT',             5),
-  ('TERR SPOR', 'TERRAIN OU PLATEAU SPORTIF', 6)
+  ('TERR SPOR', 'TERRAIN OU PLATEAU SPORTIF', 6),
+  ('BOULODROME','BOULODROME',                 7),
+  ('BUR',       'BUREAU',                     8),
+  ('COMMERCE',  'LOCAL COMMERCIAL',           9),
+  ('LOCTECH',   'LOCAL TECHNIQUE',           10),
+  ('LOGEM',     'LOGEMENT',                  11),
+  ('PARKING',   'PARKING',                   12),
+  ('STAD',      'STADE',                     13)
 on conflict (code) do update set designation = excluded.designation, ordre = excluded.ordre;
 
 alter table public.typologies enable row level security;
@@ -32,11 +39,7 @@ update public.sites
    set typologie = usage, usage = null
  where code is not null and genre is not null and usage is not null;
 
--- 3. La gestion (Ville / Métropole) peut rester vide : 4 équipements de l'export ne l'indiquent pas.
-alter table public.sites alter column proprietaire drop not null;
-alter table public.sites alter column proprietaire drop default;
-
-comment on column public.sites.typologie is 'Code de typologie AS-Tech (table typologies ; un code hors liste reste possible)';
+comment on column public.sites.typologie is 'Code de typologie AS-Tech (table typologies)';
 comment on column public.sites.usage     is 'Usage : liste de valeurs à définir';
 
 -- Contrôle : sites dont la typologie n'est pas dans la liste

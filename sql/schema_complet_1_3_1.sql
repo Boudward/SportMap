@@ -1,5 +1,5 @@
 -- =====================================================================================
--- INVENTAIRE DES SITES – schéma complet 1.3.0 (15/12/2026) – champs du recensement AS-Tech, liste des typologies
+-- INVENTAIRE DES SITES – schéma complet 1.3.1 (15/12/2026) – champs du recensement AS-Tech, liste des typologies
 -- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
 -- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
 -- audit_log, fonction marquer_connexion, bucket privé « photos ».
@@ -66,20 +66,22 @@ insert into public.parametres (cle, valeur) values ('photo_max_octets', '409600'
 create table public.typologies (code text primary key, designation text not null, ordre integer not null default 0);
 insert into public.typologies (code, designation, ordre) values
   ('ASSOC','LOCAL ASSOCIATIF',1),('LOCLOG','LOCAL LOGISTIQUE',2),('LOCSTO','LOCAL DE STOCKAGE',3),
-  ('PISCINE','PISCINE',4),('SPORT','SALLE DE SPORT',5),('TERR SPOR','TERRAIN OU PLATEAU SPORTIF',6);
+  ('PISCINE','PISCINE',4),('SPORT','SALLE DE SPORT',5),('TERR SPOR','TERRAIN OU PLATEAU SPORTIF',6),
+  ('BOULODROME','BOULODROME',7),('BUR','BUREAU',8),('COMMERCE','LOCAL COMMERCIAL',9),('LOCTECH','LOCAL TECHNIQUE',10),
+  ('LOGEM','LOGEMENT',11),('PARKING','PARKING',12),('STAD','STADE',13);
 
 -- ---------- Sites ----------
 create table public.sites (
   id bigint generated always as identity primary key,
   code text unique,                      -- code AS-Tech
   nom text not null,                     -- désignation
-  proprietaire text check (proprietaire in ('ville','metropole')),  -- gestion (peut rester vide)
+  proprietaire text not null default 'ville' check (proprietaire in ('ville','metropole')),  -- gestion
   categorie_site text not null default 'autre' check (categorie_site in ('gymnase','salle_sports','stade','peps','boulodrome','autre')),
   secteur text check (secteur in ('est','ouest')),
   numero text, adresse text, code_postal text, commune text,
   ref_cadastrale text, genre text,
   usage text,                            -- liste de valeurs à définir
-  typologie text,                        -- code de la table typologies (un code hors liste reste possible)
+  typologie text,                        -- code de la table typologies
   parent text,                           -- ensemble parent (AS-Tech)
   erp boolean not null default false,    -- établissement recevant du public
   latitude double precision check (latitude between -90 and 90),
