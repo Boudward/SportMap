@@ -191,7 +191,7 @@ $("leg").innerHTML=Object.entries(SCAT).map(([k,v])=>`<span><span class="dot" st
 // carte : Leaflet (lib/leaflet), fonds OpenStreetMap et photo aérienne IGN
 let MAP=null,MLAY=null,MEMK=null,FIT=false;
 const LOK=()=>typeof L!=="undefined"&&L.map;
-const warnIcon=(c,z)=>{const H=Math.round(Math.min(40,Math.max(22,22+((z||14)-12)*3))),W=Math.round(H/3); // « ! » fin, angles droits, plus grand en zoomant
+const warnIcon=(c,z)=>{const H=Math.round(Math.min(52,Math.max(30,30+((z||14)-12)*4))),W=Math.round(H/3); // « ! » fin, angles droits, plus grand en zoomant
  return L.divIcon({className:"",iconSize:[W,H],iconAnchor:[W/2,H],popupAnchor:[0,-H+4],html:`<svg class="excl" width="${W}" height="${H}" viewBox="0 0 10 30" preserveAspectRatio="none" aria-hidden="true"><path d="M2.5 1h5v19h-5zM2.5 23h5v5h-5z" fill="${c}" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`})};
 const pinIcon=(c,big)=>L.divIcon({className:"",iconSize:big?[28,28]:[22,22],iconAnchor:big?[14,28]:[11,22],popupAnchor:[0,-20],html:`<div class="pin" style="background:${c}${big?";width:28px;height:28px":""}"></div>`});
 // Fonds de plan : plan OpenStreetMap, plan IGN, vue satellite (photographies aériennes IGN), et cadastre IGN en surimpression.
