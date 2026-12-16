@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.6.0 (16/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.6.1 (16/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -77,3 +77,5 @@ Version 1.5.0 (15/12/2026) : le code n'est plus modifiable dans l'appli (un code
 Version 1.6.0 (16/12/2026) : catégories Piscine, Tennis de table, Agrès fitness ; référence cadastrale et code AS-Tech grisés
   (non modifiables) ; code postal, parent, genre, usage, fonction et sous-fonction comptables masqués dans les fiches (conservés en
   base) ; champs contact, téléphone et accès supprimés ; boutons centrés sur téléphone.
+Version 1.6.1 (16/12/2026) : « ! » des équipements non vérifiés plus fin et à angles droits ; repères superposés (mêmes
+  coordonnées ou très proches) regroupés en une pastille numérotée, qui s'ouvre en éventail au zoom 17 : chaque repère est cliquable.

@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.6.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.6.1 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -192,18 +192,31 @@ $("leg").innerHTML=Object.entries(SCAT).map(([k,v])=>`<span><span class="dot" st
 // carte : Leaflet (lib/leaflet), fonds OpenStreetMap et photo aérienne IGN
 let MAP=null,MLAY=null,MEMK=null,FIT=false;
 const LOK=()=>typeof L!=="undefined"&&L.map;
-const warnIcon=c=>L.divIcon({className:"",iconSize:[20,38],iconAnchor:[10,38],popupAnchor:[0,-34],html:`<svg class="excl" width="20" height="38" viewBox="0 0 20 38" aria-hidden="true"><rect x="4" y="1.5" width="12" height="24" rx="6" fill="${c}" stroke="#fff" stroke-width="2.5"/><circle cx="10" cy="32" r="5.5" fill="${c}" stroke="#fff" stroke-width="2.5"/></svg>`});
+const warnIcon=c=>L.divIcon({className:"",iconSize:[10,30],iconAnchor:[5,30],popupAnchor:[0,-26],html:`<svg class="excl" width="10" height="30" viewBox="0 0 10 30" aria-hidden="true"><path d="M2.5 1h5v19h-5zM2.5 23h5v5h-5z" fill="${c}" stroke="#fff" stroke-width="1.5" stroke-linejoin="miter"/></svg>`}); // « ! » fin, angles droits
 const pinIcon=(c,big)=>L.divIcon({className:"",iconSize:big?[28,28]:[22,22],iconAnchor:big?[14,28]:[11,22],popupAnchor:[0,-20],html:`<div class="pin" style="background:${c}${big?";width:28px;height:28px":""}"></div>`});
 function fonds(m){const plan=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
  const ortho=L.tileLayer("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",{maxZoom:19,attribution:"© IGN"});
  L.control.layers({"Plan":plan,"Photo aérienne (IGN)":ortho}).addTo(m)}
+// Repères qui se chevauchent (mêmes coordonnées ou très proches) : regroupés en une pastille numérotée ;
+// à partir du zoom SPREADZ, ils s'écartent en éventail autour de leur position réelle et deviennent tous cliquables.
+const SPREADZ=17,NEAR=14;let MPTS=[];
+const grpIcon=n=>L.divIcon({className:"",iconSize:[30,30],iconAnchor:[15,15],html:`<div class="grp">${n}</div>`});
+function siteMarker(s,ll){return L.marker(ll,{icon:s.verifie_le?pinIcon(colOf(s)):warnIcon(colOf(s)),title:s.nom+(s.verifie_le?"":" (non vérifié sur place)")}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`)}
+function placeMarkers(){if(!MAP)return;MLAY.clearLayers();const z=MAP.getZoom(),pts=MPTS.map(s=>({s,ll:L.latLng(+s.latitude,+s.longitude)}));pts.forEach(p=>p.px=MAP.project(p.ll,z));
+ const used=new Set(),groups=[];
+ pts.forEach((p,i)=>{if(used.has(i))return;const g=[p];used.add(i);pts.forEach((q,j)=>{if(!used.has(j)&&p.px.distanceTo(q.px)<NEAR){g.push(q);used.add(j)}});groups.push(g)});
+ groups.forEach(g=>{if(g.length===1){siteMarker(g[0].s,g[0].ll).addTo(MLAY);return}
+  const cx=g.reduce((a,p)=>a+p.px.x,0)/g.length,cy=g.reduce((a,p)=>a+p.px.y,0)/g.length,c=L.point(cx,cy),cll=MAP.unproject(c,z);
+  if(z<SPREADZ){L.marker(cll,{icon:grpIcon(g.length),title:`${g.length} équipements à cet endroit : zoomez pour les séparer`}).on("click",()=>MAP.setView(cll,Math.max(SPREADZ,z+1))).addTo(MLAY);return}
+  const R=Math.max(26,g.length*7);
+  g.sort((a,b)=>String(a.s.nom).localeCompare(String(b.s.nom),"fr",{numeric:true})).forEach((p,i)=>{const t=2*Math.PI*i/g.length-Math.PI/2,ll=MAP.unproject(c.add(L.point(R*Math.cos(t),R*Math.sin(t))),z);
+   L.polyline([p.ll,ll],{color:"#5f6368",weight:1,opacity:.8,interactive:false}).addTo(MLAY);siteMarker(p.s,ll).addTo(MLAY)});
+  L.circleMarker(cll,{radius:3,color:"#5f6368",weight:1,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(MLAY)})}
 function drawMap(list){if(!LOK()){$("map").innerHTML='<div class="nomap">La carte n\'est pas disponible : déposez la bibliothèque Leaflet dans le dossier <b>lib/leaflet/</b> (voir LISEZ-MOI.txt).</div>';return}
- if(!MAP){MAP=L.map("map").setView(CENTRE,ZOOM);fonds(MAP);MLAY=L.layerGroup().addTo(MAP);
+ if(!MAP){MAP=L.map("map").setView(CENTRE,ZOOM);fonds(MAP);MLAY=L.layerGroup().addTo(MAP);MAP.on("zoomend",placeMarkers);
   MAP.on("popupopen",e=>{const b=e.popup.getElement().querySelector("[data-fi]");if(b)b.onclick=()=>openFi(+b.dataset.fi)})}
- MLAY.clearLayers();const g=[];
- list.filter(hasGeo).forEach(s=>{const ll=[+s.latitude,+s.longitude];g.push(ll);
-  L.marker(ll,{icon:s.verifie_le?pinIcon(colOf(s)):warnIcon(colOf(s)),title:s.nom+(s.verifie_le?"":" (non vérifié sur place)")}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`).addTo(MLAY)});
- setTimeout(()=>MAP.invalidateSize(),30);if(!FIT&&g.length){FIT=true;MAP.fitBounds(g,{padding:[30,30],maxZoom:15})}}
+ MPTS=list.filter(hasGeo);const g=MPTS.map(s=>[+s.latitude,+s.longitude]);
+ setTimeout(()=>{MAP.invalidateSize();if(!FIT&&g.length){FIT=true;MAP.fitBounds(g,{padding:[30,30],maxZoom:15})}placeMarkers()},30)}
 $("near").onclick=()=>{if(!navigator.geolocation){alert("Géolocalisation indisponible sur cet appareil.");return}$("f_n").textContent="Recherche de votre position…";
  navigator.geolocation.getCurrentPosition(p=>{POS=[p.coords.latitude,p.coords.longitude];SORT={k:"dist",d:1};render();
   if(LOK()&&MAP){if(MEMK)MAP.removeLayer(MEMK);MEMK=L.circleMarker(POS,{radius:8,color:"#fff",weight:3,fillColor:"#1a73e8",fillOpacity:1}).addTo(MAP).bindTooltip("Vous êtes ici");MAP.setView(POS,14)}},
@@ -364,7 +377,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.6.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.6.1",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};
