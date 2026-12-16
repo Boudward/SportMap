@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="12 26 144 211" width="144" height="211">
+<defs><clipPath id="p"><path d="M15.96,119.21 A70.5,70.5 0 1 1 151.04,119.21 C133.84,176.69 101.50,204.5 83.5,234.5 C65.5,204.5 33.16,176.69 15.96,119.21 Z"/></clipPath></defs>
+<g clip-path="url(#p)">
+<rect x="0" y="0" width="83.5" height="108.5" fill="#0560b1"/><rect x="83.5" y="0" width="200" height="108.5" fill="#f0af09"/>
+<rect x="0" y="108.5" width="83.5" height="200" fill="#03812e"/><rect x="83.5" y="108.5" width="200" height="200" fill="#b9181a"/>
+<g fill="none" stroke="#fff" stroke-width="3.6"><line x1="83.5" y1="0" x2="83.5" y2="260"/><line x1="0" y1="108.5" x2="200" y2="108.5"/>
+<circle cx="-24" cy="109" r="86.5"/><circle cx="191.0" cy="109" r="86.5"/></g></g></svg>

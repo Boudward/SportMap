@@ -3,7 +3,7 @@ Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même g
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
 Racine du dépôt (publiée par GitHub Pages, HTTPS obligatoire pour la localisation des téléphones) :
-  index.html, app.js, style.css, sw.js, manifest.webmanifest, logo.png, favicon.png, icon-180/192/512.png
+  index.html, app.js, style.css, sw.js, manifest.webmanifest, logo.svg, logo.png, favicon.png, icon-180/192/512.png
   config.js            adresse et clé publique (anon) de la base Supabase de production : À COMPLÉTER.
                        Centre de la carte : Montpellier (window.SI_CARTE).
   notices/             trois notices : référent technique, administrateur, consultation.
@@ -87,3 +87,5 @@ Version 1.7.1 (16/12/2026) : cadrage initial resserré sur les équipements ; é
   et Cadastre en surimpression (choix mémorisé sur l'appareil) ; « ! » plus grand à mesure que l'on zoome.
 Version 1.7.2 (16/12/2026) : sur la carte, les équipements Métropole prennent la couleur de leur catégorie (plus de magenta) ;
   légende « ! à vérifier ».
+Logo (16/12/2026, affichage seul, sans changement de version) : nouveau logo épingle quatre couleurs, redessiné en vectoriel
+  (logo.svg) d'après l'image fournie ; icônes et favicon régénérés. Logos précédents conservés dans logo/ (rouge, couleurs, original).
