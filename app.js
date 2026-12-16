@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.8.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.8.1 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -209,7 +209,7 @@ function fonds(m){const o={maxZoom:20,maxNativeZoom:19};
 // Équipements au même endroit (moins de SAME mètres les uns des autres, ex. coordonnées identiques) : à tous les zooms,
 // écartés en éventail autour de leur position réelle (en spirale au-delà de 8), reliés à elle par un trait fin ;
 // chacun reste visible et cliquable. Les équipements simplement voisins se séparent d'eux-mêmes en zoomant.
-const SAME=3;let MPTS=[];
+const SAME=3,MAXDEP=100;let MPTS=[]; // MAXDEP : un repère n'est jamais affiché à plus de 100 m de sa position réelle
 function siteMarker(s,ll){return L.marker(ll,{icon:s.verifie_le?pinIcon(colOf(s)):warnIcon(colOf(s),MAP&&MAP.getZoom()),title:s.nom+(s.verifie_le?"":" (à vérifier)")}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`)}
 function fan(n){if(n<=8){const R=Math.max(24,n*6);return [...Array(n)].map((_,i)=>{const t=2*Math.PI*i/n-Math.PI/2;return L.point(R*Math.cos(t),R*Math.sin(t))})}
  const out=[];let leg=22,ang=0;for(let i=0;i<n;i++){ang+=26/leg+i*0.0005;out.push(L.point(leg*Math.cos(ang),leg*Math.sin(ang)));leg+=2*Math.PI*4.5/ang}return out}
@@ -217,7 +217,8 @@ function placeMarkers(){if(!MAP)return;MLAY.clearLayers();const z=MAP.getZoom(),
  const used=new Set(),groups=[];
  pts.forEach((p,i)=>{if(used.has(i))return;const g=[p];used.add(i);pts.forEach((q,j)=>{if(!used.has(j)&&p.ll.distanceTo(q.ll)<SAME){g.push(q);used.add(j)}});groups.push(g)});
  groups.forEach(g=>{if(g.length===1){siteMarker(g[0].s,g[0].ll).addTo(MLAY);return}
-  const c=L.point(g.reduce((a,p)=>a+p.px.x,0)/g.length,g.reduce((a,p)=>a+p.px.y,0)/g.length),cll=MAP.unproject(c,z),off=fan(g.length);
+  const c=L.point(g.reduce((a,p)=>a+p.px.x,0)/g.length,g.reduce((a,p)=>a+p.px.y,0)/g.length),cll=MAP.unproject(c,z);let off=fan(g.length);
+  {const mpp=156543.03392*Math.cos(cll.lat*Math.PI/180)/Math.pow(2,z),maxPx=MAXDEP/mpp,big=Math.max(...off.map(o=>Math.hypot(o.x,o.y)));if(big>maxPx)off=off.map(o=>o.multiplyBy(maxPx/big))}
   g.sort((a,b)=>String(a.s.nom).localeCompare(String(b.s.nom),"fr",{numeric:true})).forEach((p,i)=>{const ll=MAP.unproject(c.add(off[i]),z);
    L.polyline([p.ll,ll],{color:"#5f6368",weight:1,opacity:.7,interactive:false}).addTo(MLAY);siteMarker(p.s,ll).addTo(MLAY)});
   L.circleMarker(cll,{radius:2.5,color:"#5f6368",weight:1,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(MLAY)})}
@@ -259,7 +260,7 @@ function openFi(id){const s=sites.find(x=>x.id===id);if(!s)return;CUR=s;history.
 $("dFi").addEventListener("close",()=>{CUR=null;history.replaceState(null,"",location.pathname+location.search)});
 
 // ===== CRÉATION / MODIFICATION (relevé GPS du smartphone, photos) =====
-let ED_S=null,ED_ONSITE=false,ED_NPH=0,GPSW=null,GPST=null,MAPE=null,MKE=null,ED_ACC=null;
+let ED_S=null,ED_ONSITE=false,ED_NPH=0,GPSW=null,GPST=null,GPST2=null,MAPE=null,MKE=null,ED_ACC=null;
 $("ed_p").innerHTML=opts(SPROP,"—");$("ed_c").innerHTML=opts(SCAT,"—");$("ed_s").innerHTML=opts(SSEC,"—");
 const ED_F={ed_n:"nom",ed_cd:"code",ed_p:"proprietaire",ed_c:"categorie_site",ed_s:"secteur",ed_a:"adresse",ed_v:"commune",ed_nu:"numero",ed_rc:"ref_cadastrale",ed_ty:"typologie",ed_no:"notes",ed_la:"latitude",ed_lo:"longitude"}; // code postal, parent, genre, usage, imputation comptable : en base mais non affichés
 function openEd(s,onSite,pre){ED_S=s;ED_ONSITE=!!onSite;ED_NPH=s?(NPH[s.id]||0):0;ED_ACC=s?s.gps_precision:null;$("fEd").reset();$("edmsg").textContent="";$("ed_ok").disabled=false;
@@ -281,17 +282,21 @@ function edMk(){if(!MAPE)return;const ll=edLL();if(!ll){if(MKE){MAPE.removeLayer
  if(!MKE){MKE=L.marker(ll,{draggable:true,icon:pinIcon("#ea4335",true)}).addTo(MAPE);MKE.on("dragend",e=>{const p=e.target.getLatLng();setLL(p.lat,p.lng,null,true)})}else MKE.setLatLng(ll);MAPE.setView(ll,Math.max(MAPE.getZoom(),17))}
 function setLL(la,lo,acc,keepView){$("ed_la").value=la.toFixed(6);$("ed_lo").value=lo.toFixed(6);ED_ACC=acc==null?null:Math.round(acc);if(!keepView)edMk()}
 $("ed_la").oninput=$("ed_lo").oninput=()=>{ED_ACC=null;edMk()};
-$("ed_gps").onclick=()=>GPSW===null?gpsStart():gpsStop(true);
+// Relevé GPS : une fenêtre d'attente s'ouvre ; le téléphone est écouté au moins GPSMIN ms (au plus GPSMAX ms sans réponse),
+// la mesure la plus précise est retenue, puis le relevé s'arrête : la position ne bouge plus ensuite.
+const GPSMIN=2000,GPSMAX=15000;
+$("ed_gps").onclick=()=>gpsStart();$("gps_x").onclick=()=>gpsStop(false,true);
 function gpsStart(){if(!navigator.geolocation){$("ed_gm").textContent="Géolocalisation indisponible sur cet appareil.";return}
- let best=null;$("ed_gps").textContent="⏹ Arrêter et garder cette position";$("ed_gm").textContent="Recherche de la position…";
- GPSW=navigator.geolocation.watchPosition(p=>{const c=p.coords;if(best&&c.accuracy>=best.accuracy)return;best=c;setLL(c.latitude,c.longitude,c.accuracy);
-  const a=Math.round(c.accuracy),cl=a<=15?"good":a>50?"bad":"";
-  $("ed_gm").innerHTML=`<span class="acc ${cl}">Précision ±${a} m</span>${a>50?" : faible, sortez du bâtiment ou patientez quelques secondes.":a<=15?" : bonne.":" : affinage en cours…"}`;if(a<=8)gpsStop(true)},
-  err=>{gpsStop(false);$("ed_gm").innerHTML=`<span class="acc bad">Position indisponible</span> (${esc(err.message)}). Vérifiez que la localisation est autorisée pour ce site dans le navigateur (HTTPS obligatoire).`},
-  {enableHighAccuracy:true,maximumAge:0,timeout:30000});GPST=setTimeout(()=>gpsStop(true),20000)}
-function gpsStop(keep){if(GPSW!==null)navigator.geolocation.clearWatch(GPSW);GPSW=null;clearTimeout(GPST);$("ed_gps").textContent="📍 Relever ma position actuelle";
- if(keep&&edLL()&&ED_ACC!=null)$("ed_gm").innerHTML+=" Position retenue : pensez à « Enregistrer »."}
-$("dEd").addEventListener("close",()=>{gpsStop(false);phStageClear()});
+ gpsStop(false);let best=null,n=0;const t0=Date.now();$("gps_m").textContent="Restez immobile quelques secondes…";$("gps_b").style.animation="none";void $("gps_b").offsetWidth;$("gps_b").style.animation="";
+ if(!$("dGps").open)$("dGps").showModal();
+ const fin=()=>{if(!best)return;gpsStop(false,true);setLL(best.latitude,best.longitude,best.accuracy);const a=Math.round(best.accuracy),cl=a<=15?"good":a>50?"bad":"";
+  $("ed_gm").innerHTML=`<span class="acc ${cl}">Précision ±${a} m</span>${a>50?" : faible, sortez du bâtiment puis relevez de nouveau la position.":a<=15?" : bonne.":"."} Position retenue : pensez à « Enregistrer ».`};
+ GPSW=navigator.geolocation.watchPosition(p=>{n++;if(!best||p.coords.accuracy<best.accuracy)best=p.coords;$("gps_m").textContent=`Précision ±${Math.round(best.accuracy)} m – stabilisation…`;if(Date.now()-t0>=GPSMIN)fin()},
+  err=>{gpsStop(false,true);$("ed_gm").innerHTML=`<span class="acc bad">Position indisponible</span> (${esc(err.message)}). Vérifiez que la localisation est autorisée pour ce site dans le navigateur (HTTPS obligatoire).`},
+  {enableHighAccuracy:true,maximumAge:0,timeout:GPSMAX});
+ GPST=setTimeout(()=>{if(best)fin()},GPSMIN);GPST2=setTimeout(()=>{if(!best){gpsStop(false,true);$("ed_gm").innerHTML='<span class="acc bad">Position introuvable</span> : sortez du bâtiment et réessayez.'}},GPSMAX)}
+function gpsStop(keep,close){if(GPSW!==null)navigator.geolocation.clearWatch(GPSW);GPSW=null;clearTimeout(GPST);clearTimeout(GPST2);if(close&&$("dGps").open)$("dGps").close()}
+$("dEd").addEventListener("close",()=>{gpsStop(false,true);phStageClear()});
 async function geocode(q){if(!q||q.length<4)return null;try{const r=await fetch("https://api-adresse.data.gouv.fr/search/?limit=1&q="+encodeURIComponent(q));const j=await r.json();const f=j.features&&j.features[0];return f&&f.properties.score>.4?[f.geometry.coordinates[1],f.geometry.coordinates[0]]:null}catch(_){return null}}
 $("ed_geo").onclick=async()=>{const r=await geocode([$("ed_nu").value,$("ed_a").value,ED_S&&ED_S.code_postal,$("ed_v").value].filter(Boolean).join(" "));if(r){setLL(r[0],r[1],null);$("ed_gm").textContent="Position calculée depuis l'adresse : vérifiez-la sur la carte (c'est l'adresse, pas forcément l'entrée du site)."}else $("ed_gm").textContent="Adresse introuvable : complétez l'adresse, la commune ou placez le repère sur la carte."};
 $("fEd").onsubmit=async e=>{e.preventDefault();const m=$("edmsg");m.style.color="";const p={},num=v=>{v=String(v).trim().replace(",",".");return v===""?null:+v};
@@ -401,7 +406,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.8.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.8.1",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};

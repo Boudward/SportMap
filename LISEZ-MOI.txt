@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.8.0 (16/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.8.1 (16/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -94,3 +94,5 @@ Version 1.8.0 (16/12/2026) : création d'un équipement en deux étapes : la cat
   de cette catégorie sans coordonnées GPS ou à moins de 200 m de la position de l'appareil ; en choisir un ouvre sa fiche en
   modification, « Ignorer » crée une nouvelle fiche avec la catégorie et la position déjà renseignées. Catégorie Multisports /
   City-stade (rouge) ; « Agrès fitness » renommé « Agrès », en magenta.
+Version 1.8.1 (16/12/2026) : relevé GPS : une fenêtre d'attente s'ouvre environ 2 secondes, la mesure la plus précise est
+  retenue et le relevé s'arrête (la position ne bouge plus) ; éventail des équipements superposés limité à 100 m de leur position réelle.
