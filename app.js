@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.7.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.7.1 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -191,16 +191,26 @@ $("leg").innerHTML=Object.entries(SCAT).map(([k,v])=>`<span><span class="dot" st
 // carte : Leaflet (lib/leaflet), fonds OpenStreetMap et photo aérienne IGN
 let MAP=null,MLAY=null,MEMK=null,FIT=false;
 const LOK=()=>typeof L!=="undefined"&&L.map;
-const warnIcon=c=>L.divIcon({className:"",iconSize:[10,30],iconAnchor:[5,30],popupAnchor:[0,-26],html:`<svg class="excl" width="10" height="30" viewBox="0 0 10 30" aria-hidden="true"><path d="M2.5 1h5v19h-5zM2.5 23h5v5h-5z" fill="${c}" stroke="#fff" stroke-width="1.5" stroke-linejoin="miter"/></svg>`}); // « ! » fin, angles droits
+const warnIcon=(c,z)=>{const H=Math.round(Math.min(40,Math.max(22,22+((z||14)-12)*3))),W=Math.round(H/3); // « ! » fin, angles droits, plus grand en zoomant
+ return L.divIcon({className:"",iconSize:[W,H],iconAnchor:[W/2,H],popupAnchor:[0,-H+4],html:`<svg class="excl" width="${W}" height="${H}" viewBox="0 0 10 30" preserveAspectRatio="none" aria-hidden="true"><path d="M2.5 1h5v19h-5zM2.5 23h5v5h-5z" fill="${c}" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`})};
 const pinIcon=(c,big)=>L.divIcon({className:"",iconSize:big?[28,28]:[22,22],iconAnchor:big?[14,28]:[11,22],popupAnchor:[0,-20],html:`<div class="pin" style="background:${c}${big?";width:28px;height:28px":""}"></div>`});
-function fonds(m){const plan=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
- const ortho=L.tileLayer("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",{maxZoom:19,attribution:"© IGN"});
- L.control.layers({"Plan":plan,"Photo aérienne (IGN)":ortho}).addTo(m)}
+// Fonds de plan : plan OpenStreetMap, plan IGN, vue satellite (photographies aériennes IGN), et cadastre IGN en surimpression.
+// Le choix est mémorisé sur l'appareil. Échelle métrique en bas à gauche.
+const geopf=(layer,fmt,style)=>`https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=${encodeURIComponent(style||"normal")}&FORMAT=${fmt}&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
+const memo=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(_){}};
+function fonds(m){const o={maxZoom:20,maxNativeZoom:19};
+ const base={"Plan":L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{...o,attribution:"© OpenStreetMap"}),
+  "Plan IGN":L.tileLayer(geopf("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2","image/png"),{...o,attribution:"© IGN"}),
+  "Vue satellite":L.tileLayer(geopf("ORTHOIMAGERY.ORTHOPHOTOS","image/jpeg"),{...o,attribution:"© IGN – photographies aériennes"})};
+ const over={"Cadastre":L.tileLayer(geopf("CADASTRALPARCELS.PARCELLAIRE_EXPRESS","image/png","PCI vecteur"),{...o,attribution:"© IGN – cadastre"})};
+ (base[memo("si_fond")]||base["Plan"]).addTo(m);if(memo("si_cadastre")==="1")over["Cadastre"].addTo(m);
+ L.control.layers(base,over,{collapsed:true}).addTo(m);L.control.scale({imperial:false,maxWidth:140}).addTo(m);
+ m.on("baselayerchange",e=>memo("si_fond",e.name));m.on("overlayadd",e=>{if(e.name==="Cadastre")memo("si_cadastre","1")});m.on("overlayremove",e=>{if(e.name==="Cadastre")memo("si_cadastre","0")})}
 // Équipements au même endroit (moins de SAME mètres les uns des autres, ex. coordonnées identiques) : à tous les zooms,
 // écartés en éventail autour de leur position réelle (en spirale au-delà de 8), reliés à elle par un trait fin ;
 // chacun reste visible et cliquable. Les équipements simplement voisins se séparent d'eux-mêmes en zoomant.
 const SAME=3;let MPTS=[];
-function siteMarker(s,ll){return L.marker(ll,{icon:s.verifie_le?pinIcon(colOf(s)):warnIcon(colOf(s)),title:s.nom+(s.verifie_le?"":" (non vérifié sur place)")}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`)}
+function siteMarker(s,ll){return L.marker(ll,{icon:s.verifie_le?pinIcon(colOf(s)):warnIcon(colOf(s),MAP&&MAP.getZoom()),title:s.nom+(s.verifie_le?"":" (non vérifié sur place)")}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`)}
 function fan(n){if(n<=8){const R=Math.max(24,n*6);return [...Array(n)].map((_,i)=>{const t=2*Math.PI*i/n-Math.PI/2;return L.point(R*Math.cos(t),R*Math.sin(t))})}
  const out=[];let leg=22,ang=0;for(let i=0;i<n;i++){ang+=26/leg+i*0.0005;out.push(L.point(leg*Math.cos(ang),leg*Math.sin(ang)));leg+=2*Math.PI*4.5/ang}return out}
 function placeMarkers(){if(!MAP)return;MLAY.clearLayers();const z=MAP.getZoom(),pts=MPTS.map(s=>({s,ll:L.latLng(+s.latitude,+s.longitude)}));pts.forEach(p=>p.px=MAP.project(p.ll,z));
@@ -215,7 +225,8 @@ function drawMap(list){if(!LOK()){$("map").innerHTML='<div class="nomap">La cart
  if(!MAP){MAP=L.map("map").setView(CENTRE,ZOOM);fonds(MAP);MLAY=L.layerGroup().addTo(MAP);MAP.on("zoomend",placeMarkers);
   MAP.on("popupopen",e=>{const b=e.popup.getElement().querySelector("[data-fi]");if(b)b.onclick=()=>openFi(+b.dataset.fi)})}
  MPTS=list.filter(hasGeo);const g=MPTS.map(s=>[+s.latitude,+s.longitude]);
- setTimeout(()=>{MAP.invalidateSize();if(!FIT&&g.length){FIT=true;MAP.fitBounds(g,{padding:[30,30],maxZoom:15})}placeMarkers()},30)}
+ setTimeout(()=>{MAP.invalidateSize();if(!FIT&&g.length){FIT=true;const q=(a,f)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.max(0,Math.round(f*(s.length-1))))]};
+  const la=g.map(x=>x[0]),lo=g.map(x=>x[1]);MAP.fitBounds([[q(la,.05),q(lo,.05)],[q(la,.95),q(lo,.95)]],{padding:[10,10],maxZoom:15})}placeMarkers()},30)}
 $("near").onclick=()=>{if(!navigator.geolocation){alert("Géolocalisation indisponible sur cet appareil.");return}$("f_n").textContent="Recherche de votre position…";
  navigator.geolocation.getCurrentPosition(p=>{POS=[p.coords.latitude,p.coords.longitude];SORT={k:"dist",d:1};render();
   if(LOK()&&MAP){if(MEMK)MAP.removeLayer(MEMK);MEMK=L.circleMarker(POS,{radius:8,color:"#fff",weight:3,fillColor:"#1a73e8",fillOpacity:1}).addTo(MAP).bindTooltip("Vous êtes ici");MAP.setView(POS,14)}},
@@ -373,7 +384,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.7.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.7.1",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};

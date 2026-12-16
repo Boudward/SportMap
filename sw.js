@@ -1,5 +1,5 @@
-/* INVENTAIRE DES SITES – version 1.7.0 – service worker : application installable, fichiers de l'interface servis même avec un réseau faible */
-const C="inventaire-sites-v1-7-0",FILES=["index.html","app.js","style.css","config.js","manifest.webmanifest","favicon.png","logo.png","icon-180.png","icon-192.png","icon-512.png","lib/supabase.min.js","lib/leaflet/leaflet.js","lib/leaflet/leaflet.css"];
+/* INVENTAIRE DES SITES – version 1.7.1 – service worker : application installable, fichiers de l'interface servis même avec un réseau faible */
+const C="inventaire-sites-v1-7-1",FILES=["index.html","app.js","style.css","config.js","manifest.webmanifest","favicon.png","logo.png","icon-180.png","icon-192.png","icon-512.png","lib/supabase.min.js","lib/leaflet/leaflet.js","lib/leaflet/leaflet.css"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(FILES.map(f=>c.add(f).catch(()=>{})))).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{const q=e.request,u=new URL(q.url);
