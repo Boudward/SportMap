@@ -1,6 +1,7 @@
 <!--
   INVENTAIRE DES SITES – Suivi Interventions
-  VERSION DU PROJET : 1.8.1  (16/12/2026) – relevé GPS : fenêtre d'attente puis position figée ; éventail limité à 100 m
+  VERSION DU PROJET : 1.9.0  (16/12/2026) – nom court AS-Tech ; nom court et parent modifiables par l'admin
+  1.8.1 (16/12/2026) – relevé GPS : fenêtre d'attente puis position figée ; éventail limité à 100 m
   1.8.0 (16/12/2026) – création en deux étapes (catégorie, puis équipements existants proches ou sans GPS) ; catégorie Multisports / City-stade ; « Agrès »
   1.7.2 (16/12/2026) – plus de couleur propre à la Métropole, légende « à vérifier »
   1.7.1 (16/12/2026) – zoom initial resserré, échelle, fonds de plan (plan IGN, satellite, cadastre), « ! » proportionné au zoom
@@ -29,10 +30,10 @@
 <script src="lib/supabase.min.js"></script>
 <script src="lib/leaflet/leaflet.js"></script>
 <link rel="stylesheet" href="lib/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=1.8.1"></head><body>
+<link rel="stylesheet" href="style.css?v=1.9.0"></head><body>
 <div id="envb" class="hide" style="position:sticky;top:0;z-index:2000;background:#f9ab00;color:#202124;text-align:center;font:700 14px Segoe UI,system-ui,sans-serif;padding:6px">ENVIRONNEMENT DE TEST – données fictives</div>
 <div id="boot" style="font:14px Segoe UI,system-ui,sans-serif;margin:16px;padding:14px 16px;border:2px solid #d93025;background:#fce8e6;border-radius:6px"><b>L'application n'a pas pu démarrer.</b><br>Vérifiez que les fichiers <b>app.js</b>, <b>style.css</b>, <b>config.js</b> et le dossier <b>lib</b> (supabase.min.js, leaflet/) sont bien publiés à côté de index.html, puis actualisez avec Ctrl+F5 (ou ouvrez le site dans une fenêtre de navigation privée). Si le message persiste, ouvrez la console du navigateur (touche F12) pour lire l'erreur.</div>
-<header><h1><img src="logo.svg" alt="" class="logo">Inventaire des sites <small id="vers">v1.8.1</small></h1><div id="hd" class="hide">
+<header><h1><img src="logo.svg" alt="" class="logo">Inventaire des sites <small id="vers">v1.9.0</small></h1><div id="hd" class="hide">
  <span id="who"></span>
  <button id="adm" class="hide" title="Paramètres" aria-label="Paramètres"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></button><button id="hlp" title="Notice d'utilisation" aria-label="Notice d'utilisation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg></button><button id="out" title="Se déconnecter" aria-label="Se déconnecter"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button></div></header>
 
@@ -92,6 +93,7 @@
   <div class="row"><div><label for="ed_la">Latitude</label><input id="ed_la" inputmode="decimal" placeholder="ex. 43.610800"></div><div><label for="ed_lo">Longitude</label><input id="ed_lo" inputmode="decimal" placeholder="ex. 3.876700"></div><button type="button" class="sec" id="ed_geo" style="flex:0 0 auto;align-self:end" title="Calculer à partir de l'adresse">Depuis l'adresse</button></div>
   <div id="mapE"></div><p class="meta">Touchez la carte ou faites glisser le repère pour ajuster la position.</p></div>
  <div id="ed_ph"></div>
+ <div class="row hide" id="ed_adm"><div><label for="ed_nc">Nom court (admin)</label><input id="ed_nc" maxlength="60" autocomplete="off"></div><div><label for="ed_pa">Parent (admin)</label><input id="ed_pa" list="dlPar" autocomplete="off"></div></div>
  <div class="row"><div><label for="ed_n">Désignation (obligatoire)</label><input id="ed_n" required autocomplete="off"></div><div style="flex:0 0 32%"><label for="ed_cd">Code AS-Tech</label><input id="ed_cd" autocomplete="off"></div></div>
  <div class="row"><div><label for="ed_p">Gestion (obligatoire)</label><select id="ed_p" required></select></div><div><label for="ed_c">Catégorie (obligatoire)</label><select id="ed_c" required></select></div><div><label for="ed_s">Secteur</label><select id="ed_s"></select></div></div>
  <div class="row"><div style="flex:0 0 22%"><label for="ed_nu">Numéro(s)</label><input id="ed_nu" autocomplete="off"></div><div><label for="ed_a">Adresse</label><input id="ed_a" autocomplete="off"></div></div>
@@ -114,7 +116,7 @@
  <label class="ck"><input type="radio" name="rvm" value="supprime"> Équipement supprimé</label>
  <p class="msg" id="rvmsg"></p><div class="row xfoot"><button id="rv_ok" class="danger-f">Révoquer</button><button type="button" class="sec" data-close>Annuler</button></div></dialog>
 <dialog id="dPw"><h2 style="margin-top:0">Choisissez votre mot de passe</h2><label for="np1">Mot de passe (12 caractères minimum)</label><input id="np1" type="password" autocomplete="new-password"><p class="msg" id="pmsg"></p><button id="pwok">Enregistrer le mot de passe</button></dialog>
-<footer id="ver" aria-hidden="true">Version 1.8.1 – 16/12/2026</footer>
-<datalist id="dlCom"></datalist>
-<script src="config.js?v=1.8.1"></script>
-<script src="app.js?v=1.8.1"></script></body></html>
+<footer id="ver" aria-hidden="true">Version 1.9.0 – 16/12/2026</footer>
+<datalist id="dlCom"></datalist><datalist id="dlPar"></datalist>
+<script src="config.js?v=1.9.0"></script>
+<script src="app.js?v=1.9.0"></script></body></html>

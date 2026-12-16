@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.8.1 (16/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.9.0 (16/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -26,8 +26,10 @@ Hors application :
   sql/migration_1_6_0_categories.sql   catégories piscine, tennis de table, agrès fitness (reclassement des « Autre »),
                                        suppression des champs contact, téléphone et accès, référence cadastrale verrouillée.
   sql/migration_1_8_0_multisports.sql  catégorie Multisports / City-stade (reclassement des 13 équipements concernés).
+  sql/migration_1_9_0_nom_court.sql    champ nom court (repris des exports AS-Tech) ; nom court et parent modifiables par l'admin.
+  sql/corrections/                     corrections ponctuelles (annulation d'une saisie, suppression d'un bien créé par erreur).
   sql/archives/                        anciens imports, à ne plus exécuter.
-  sql/schema_complet_1_8_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
+  sql/schema_complet_1_9_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
                                  profiles, demandes_compte, parametres, sites, photos, photos_supprimees, audit_log,
                                  droits (RLS) par rôle, bucket privé « photos ».
                                  Fin du fichier : requête pour désigner le premier administrateur.
@@ -44,7 +46,7 @@ Rôles :
 Le contrôle est fait par la base (RLS et déclencheurs), pas seulement par l'interface.
 
 Mise en service :
-  1. Supabase : exécuter sql/schema_complet_1_8_0.sql (base vierge) ;
+  1. Supabase : exécuter sql/schema_complet_1_9_0.sql (base vierge) ;
      Authentication > URL Configuration : Site URL = https://boudward.github.io/SportMap/ (et l'ajouter aux Redirect URLs).
   2. Compléter config.js (Project URL + clé anon).
   3. GitHub : Settings > Pages > Deploy from a branch > main / (root).
@@ -96,3 +98,5 @@ Version 1.8.0 (16/12/2026) : création d'un équipement en deux étapes : la cat
   City-stade (rouge) ; « Agrès fitness » renommé « Agrès », en magenta.
 Version 1.8.1 (16/12/2026) : relevé GPS : une fenêtre d'attente s'ouvre environ 2 secondes, la mesure la plus précise est
   retenue et le relevé s'arrête (la position ne bouge plus) ; éventail des équipements superposés limité à 100 m de leur position réelle.
+Version 1.9.0 (16/12/2026) : champ Nom court (AS-Tech), rempli pour les 394 équipements ; nom court et parent visibles et
+  modifiables par l'admin uniquement (contrôle par la base) ; « Nom court » ajouté à l'export pour AS-Tech.
