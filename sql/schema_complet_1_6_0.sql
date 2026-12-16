@@ -1,5 +1,5 @@
 -- =====================================================================================
--- INVENTAIRE DES SITES – schéma complet 1.5.0 (15/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
+-- INVENTAIRE DES SITES – schéma complet 1.6.0 (16/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
 -- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
 -- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
 -- audit_log, fonction marquer_connexion, bucket privé « photos ».
@@ -76,7 +76,7 @@ create table public.sites (
   code text unique,                      -- code AS-Tech, ou code provisoire P001… attribué par la base
   nom text not null,                     -- désignation
   proprietaire text not null default 'ville' check (proprietaire in ('ville','metropole')),  -- gestion
-  categorie_site text not null default 'autre' check (categorie_site in ('gymnase','salle_sports','stade','peps','boulodrome','autre')),
+  categorie_site text not null default 'autre' check (categorie_site in ('gymnase','salle_sports','stade','peps','boulodrome','piscine','tennis_table','agres_fitness','autre')),
   secteur text check (secteur in ('est','ouest')),
   numero text, adresse text, code_postal text, commune text,
   ref_cadastrale text, genre text,
@@ -90,8 +90,6 @@ create table public.sites (
   gps_releve_le timestamptz,
   fonction_comptable integer,
   sous_fonction integer,
-  contact_nom text, contact_tel text,
-  acces text,                            -- clés, codes, horaires
   notes text,
   actif boolean not null default true,   -- faux = équipement révoqué (plus visible)
   motif_revocation text check (motif_revocation in ('non_sportif','supprime')),
@@ -131,6 +129,9 @@ begin
     end if;
     if auth.uid() is not null and new.code is distinct from old.code then
       raise exception 'sites_code_reserve';
+    end if;
+    if auth.uid() is not null and new.ref_cadastrale is distinct from old.ref_cadastrale then
+      raise exception 'sites_cadastre_reserve';
     end if;
     if nullif(trim(new.code), '') is null then
       raise exception 'sites_code_obligatoire';

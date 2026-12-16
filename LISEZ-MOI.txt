@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.5.0 (15/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.6.0 (16/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -23,8 +23,10 @@ Hors application :
                                        (horodatage, code du bien, champ, ancienne / nouvelle valeur, auteur).
   sql/migration_1_4_1_code_provisoire.sql  codes provisoires P001, P002… pour les sites créés dans l'appli.
   sql/migration_1_5_0_revocation.sql   révocation des équipements (motif obligatoire), code non modifiable depuis l'appli.
+  sql/migration_1_6_0_categories.sql   catégories piscine, tennis de table, agrès fitness (reclassement des « Autre »),
+                                       suppression des champs contact, téléphone et accès, référence cadastrale verrouillée.
   sql/archives/                        anciens imports, à ne plus exécuter.
-  sql/schema_complet_1_5_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
+  sql/schema_complet_1_6_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
                                  profiles, demandes_compte, parametres, sites, photos, photos_supprimees, audit_log,
                                  droits (RLS) par rôle, bucket privé « photos ».
                                  Fin du fichier : requête pour désigner le premier administrateur.
@@ -41,7 +43,7 @@ Rôles :
 Le contrôle est fait par la base (RLS et déclencheurs), pas seulement par l'interface.
 
 Mise en service :
-  1. Supabase : exécuter sql/schema_complet_1_5_0.sql (base vierge) ;
+  1. Supabase : exécuter sql/schema_complet_1_6_0.sql (base vierge) ;
      Authentication > URL Configuration : Site URL = https://boudward.github.io/SportMap/ (et l'ajouter aux Redirect URLs).
   2. Compléter config.js (Project URL + clé anon).
   3. GitHub : Settings > Pages > Deploy from a branch > main / (root).
@@ -72,3 +74,6 @@ Version 1.5.0 (15/12/2026) : le code n'est plus modifiable dans l'appli (un code
   n'est plus visible ; rétablissement par l'admin ou le responsable (Paramètres > Équipements révoqués) ; case « actif » retirée ;
   sur la carte, un équipement jamais vérifié sur place est marqué d'un « ! » dans la couleur de sa catégorie ;
   bouton photo placé sous la carte dans la fenêtre de modification.
+Version 1.6.0 (16/12/2026) : catégories Piscine, Tennis de table, Agrès fitness ; référence cadastrale et code AS-Tech grisés
+  (non modifiables) ; code postal, parent, genre, usage, fonction et sous-fonction comptables masqués dans les fiches (conservés en
+  base) ; champs contact, téléphone et accès supprimés ; boutons centrés sur téléphone.
