@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.7.1 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.7.2 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -12,7 +12,7 @@ const NOTICE = {admin:"notices/notice_administrateur.html",responsable_service:"
 const ED=["admin","responsable_service","referent_technique"], STAFF=["admin","responsable_service"];
 const SPROP={ville:"Ville",metropole:"Métropole"}, SSEC={est:"Est",ouest:"Ouest"};
 const SCAT={gymnase:"Gymnase",salle_sports:"Salle de sports",stade:"Stade",peps:"PEPS",boulodrome:"Boulodrome",piscine:"Piscine",tennis_table:"Tennis de table",agres_fitness:"Agrès fitness",autre:"Autre"};
-const CCOL={gymnase:"#1a73e8",salle_sports:"#9334e6",stade:"#188038",peps:"#e8710a",boulodrome:"#f9ab00",piscine:"#12b5cb",tennis_table:"#795548",agres_fitness:"#7cb342",autre:"#5f6368"},CMET="#d01884"; // palette Google
+const CCOL={gymnase:"#1a73e8",salle_sports:"#9334e6",stade:"#188038",peps:"#e8710a",boulodrome:"#f9ab00",piscine:"#12b5cb",tennis_table:"#795548",agres_fitness:"#7cb342",autre:"#5f6368"}; // palette Google
 const CENTRE=(window.SI_CARTE&&window.SI_CARTE.centre)||[43.6108,3.8767],ZOOM=(window.SI_CARTE&&window.SI_CARTE.zoom)||12; // Montpellier
 let TYPO=[]; // typologies : [{code, designation, ordre}] (table typologies)
 const tlab=c=>{const t=TYPO.find(x=>x.code===c);return t?t.designation:c?c+" (hors liste)":""};
@@ -25,7 +25,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 const nm=()=>`${me.prenom||""} ${me.nom||""}`.trim()||me.email;
 const role=()=>me.role, canEd=()=>me&&me.actif&&ED.includes(me.role), canCpt=()=>canEd()||(me&&me.actif&&me.role==="referent_comptable"), staff=()=>me&&STAFF.includes(me.role);
 const hasGeo=s=>s&&s.latitude!=null&&s.longitude!=null&&s.latitude!==""&&!isNaN(+s.latitude);
-const colOf=s=>s.proprietaire==="metropole"?CMET:(CCOL[s.categorie_site]||CCOL.autre);
+const colOf=s=>CCOL[s.categorie_site]||CCOL.autre; // couleur de la catégorie, Ville comme Métropole
 const km=(a,b)=>{const R=6371,r=x=>x*Math.PI/180,dA=r(b[0]-a[0]),dO=r(b[1]-a[1]),h=Math.sin(dA/2)**2+Math.cos(r(a[0]))*Math.cos(r(b[0]))*Math.sin(dO/2)**2;return 2*R*Math.asin(Math.sqrt(h))};
 const TRASH='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
@@ -187,7 +187,7 @@ $("lhr").onclick=e=>{const b=e.target.closest("[data-s]");if(!b)return;const k=b
 $("lrows").onclick=e=>{const r=e.target.closest("tr[data-id]");if(r)openFi(+r.dataset.id)};
 function setTab(t){tab=t;$("ad").classList.add("hide");$("flt").classList.remove("hide");$("tabl").classList.toggle("on",t==="l");$("tabm").classList.toggle("on",t==="m");render();if(t==="m"&&MAP)setTimeout(()=>MAP.invalidateSize(),50)}
 $("tabl").onclick=()=>setTab("l");$("tabm").onclick=()=>setTab("m");
-$("leg").innerHTML=Object.entries(SCAT).map(([k,v])=>`<span><span class="dot" style="background:${CCOL[k]}"></span>${v}</span>`).join("")+`<span><span class="dot" style="background:${CMET}"></span>Métropole</span><span><b style="font-size:16px;line-height:1">!</b>&nbsp;non vérifié sur place</span>`;
+$("leg").innerHTML=Object.entries(SCAT).map(([k,v])=>`<span><span class="dot" style="background:${CCOL[k]}"></span>${v}</span>`).join("")+`<span><b style="font-size:16px;line-height:1">!</b>&nbsp;à vérifier</span>`;
 // carte : Leaflet (lib/leaflet), fonds OpenStreetMap et photo aérienne IGN
 let MAP=null,MLAY=null,MEMK=null,FIT=false;
 const LOK=()=>typeof L!=="undefined"&&L.map;
@@ -210,7 +210,7 @@ function fonds(m){const o={maxZoom:20,maxNativeZoom:19};
 // écartés en éventail autour de leur position réelle (en spirale au-delà de 8), reliés à elle par un trait fin ;
 // chacun reste visible et cliquable. Les équipements simplement voisins se séparent d'eux-mêmes en zoomant.
 const SAME=3;let MPTS=[];
-function siteMarker(s,ll){return L.marker(ll,{icon:s.verifie_le?pinIcon(colOf(s)):warnIcon(colOf(s),MAP&&MAP.getZoom()),title:s.nom+(s.verifie_le?"":" (non vérifié sur place)")}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`)}
+function siteMarker(s,ll){return L.marker(ll,{icon:s.verifie_le?pinIcon(colOf(s)):warnIcon(colOf(s),MAP&&MAP.getZoom()),title:s.nom+(s.verifie_le?"":" (à vérifier)")}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`)}
 function fan(n){if(n<=8){const R=Math.max(24,n*6);return [...Array(n)].map((_,i)=>{const t=2*Math.PI*i/n-Math.PI/2;return L.point(R*Math.cos(t),R*Math.sin(t))})}
  const out=[];let leg=22,ang=0;for(let i=0;i<n;i++){ang+=26/leg+i*0.0005;out.push(L.point(leg*Math.cos(ang),leg*Math.sin(ang)));leg+=2*Math.PI*4.5/ang}return out}
 function placeMarkers(){if(!MAP)return;MLAY.clearLayers();const z=MAP.getZoom(),pts=MPTS.map(s=>({s,ll:L.latLng(+s.latitude,+s.longitude)}));pts.forEach(p=>p.px=MAP.project(p.ll,z));
@@ -384,7 +384,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.7.1",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.7.2",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};
