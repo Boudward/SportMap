@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.9.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.10.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -224,8 +224,12 @@ function placeMarkers(){if(!MAP)return;MLAY.clearLayers();const z=MAP.getZoom(),
    L.polyline([p.ll,ll],{color:"#5f6368",weight:1,opacity:.7,interactive:false}).addTo(MLAY);siteMarker(p.s,ll).addTo(MLAY)});
   L.circleMarker(cll,{radius:2.5,color:"#5f6368",weight:1,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(MLAY)})}
 function drawMap(list){if(!LOK()){$("map").innerHTML='<div class="nomap">La carte n\'est pas disponible : déposez la bibliothèque Leaflet dans le dossier <b>lib/leaflet/</b> (voir LISEZ-MOI.txt).</div>';return}
- if(!MAP){MAP=L.map("map").setView(CENTRE,ZOOM);fonds(MAP);MLAY=L.layerGroup().addTo(MAP);MAP.on("zoomend",placeMarkers);
-  MAP.on("popupopen",e=>{const b=e.popup.getElement().querySelector("[data-fi]");if(b)b.onclick=()=>openFi(+b.dataset.fi)})}
+ if(!MAP){MAP=L.map("map",{tapHold:true}).setView(CENTRE,ZOOM);fonds(MAP);MLAY=L.layerGroup().addTo(MAP);MAP.on("zoomend",placeMarkers);
+  // appui long sur téléphone (clic droit sur ordinateur) : proposer de créer un équipement à cet endroit
+  MAP.on("contextmenu",e=>{if(!canEd())return;const ll=e.latlng;
+   L.popup({className:"lpop"}).setLatLng(ll).setContent(`<div class="meta" style="margin:0 0 6px">${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)}</div><button type="button" data-newat="${ll.lat},${ll.lng}">＋ Créer un équipement ici</button>`).openOn(MAP)});
+  MAP.on("popupopen",e=>{const el=e.popup.getElement(),b=el.querySelector("[data-fi]"),n=el.querySelector("[data-newat]");if(b)b.onclick=()=>openFi(+b.dataset.fi);
+   if(n)n.onclick=()=>{MAP.closePopup();const [la,lo]=n.dataset.newat.split(",").map(Number);nwOpen([la,lo])}})}
  MPTS=list.filter(hasGeo);const g=MPTS.map(s=>[+s.latitude,+s.longitude]);
  setTimeout(()=>{MAP.invalidateSize();if(!FIT&&g.length){FIT=true;const q=(a,f)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.max(0,Math.round(f*(s.length-1))))]};
   const la=g.map(x=>x[0]),lo=g.map(x=>x[1]);MAP.fitBounds([[q(la,.05),q(lo,.05)],[q(la,.95),q(lo,.95)]],{padding:[10,10],maxZoom:15})}placeMarkers()},30)}
@@ -274,7 +278,7 @@ function openEd(s,onSite,pre){ED_S=s;ED_ONSITE=!!onSite;ED_NPH=s?(NPH[s.id]||0):
  document.querySelector("#dEd .gps").classList.toggle("hide",cptOnly);$("ed_vf").closest("label").classList.toggle("hide",cptOnly);
  $("ed_gm").textContent="Placez-vous devant l'entrée principale, à l'extérieur, pour une bonne précision.";
  phStageClear();if($("dFi").open)$("dFi").close();$("dEd").showModal();if(!cptOnly){mapEInit();edMk()}
- if(!s&&pre){if(pre.cat)$("ed_c").value=pre.cat;if(pre.pos){setLL(pre.pos[0],pre.pos[1],pre.acc);$("ed_gm").innerHTML=`Position de votre appareil reprise${pre.acc?` (précision ±${Math.round(pre.acc)} m)`:""} : ajustez-la si besoin.`}}
+ if(!s&&pre){if(pre.cat)$("ed_c").value=pre.cat;if(pre.pos){setLL(pre.pos[0],pre.pos[1],pre.acc);$("ed_gm").innerHTML=pre.at?"Position du point choisi sur la carte : ajustez-la si besoin.":`Position de votre appareil reprise${pre.acc?` (précision ±${Math.round(pre.acc)} m)`:""} : ajustez-la si besoin.`}}
  if(onSite)gpsStart()}
 function mapEInit(){if(!LOK()){$("mapE").innerHTML='<div class="nomap">Carte indisponible (bibliothèque Leaflet absente).</div>';return}
  if(!MAPE){MAPE=L.map("mapE").setView(CENTRE,ZOOM);fonds(MAPE);MAPE.on("click",e=>setLL(e.latlng.lat,e.latlng.lng,null))}setTimeout(()=>MAPE.invalidateSize(),60)}
@@ -321,19 +325,20 @@ $("fEd").onsubmit=async e=>{e.preventDefault();const m=$("edmsg");m.style.color=
 const NWDIST=200;let NW={cat:null,pos:null,acc:null};
 $("nwcats").innerHTML=Object.entries(SCAT).map(([k,v])=>`<button type="button" class="sec" data-nc="${k}"><span class="dot" style="background:${CCOL[k]}"></span>${esc(v)}</button>`).join("");
 function nwStep(n){$("nw1").classList.toggle("hide",n!==1);$("nw2").classList.toggle("hide",n!==2)}
-$("new").onclick=()=>{NW={cat:null,pos:null,acc:null};nwStep(1);$("dNw").showModal()};
+function nwOpen(at){NW={cat:null,pos:null,acc:null,at:at||null};$("nwat").textContent=at?`Point choisi sur la carte : ${at[0].toFixed(6)}, ${at[1].toFixed(6)}`:"";nwStep(1);$("dNw").showModal()}
+$("new").onclick=()=>nwOpen(null);
 $("nwback").onclick=()=>nwStep(1);
 $("nwcats").onclick=e=>{const b=e.target.closest("[data-nc]");if(!b)return;NW.cat=b.dataset.nc;nwStep(2);$("nwT").textContent=SCAT[NW.cat];
  $("nwinfo").textContent="Recherche de votre position…";$("nwlist").innerHTML="";
- const go=()=>nwList();if(!navigator.geolocation){go();return}
+ const go=()=>nwList();if(NW.at){NW.pos=NW.at;NW.acc=null;go();return}if(!navigator.geolocation){go();return}
  navigator.geolocation.getCurrentPosition(p=>{NW.pos=[p.coords.latitude,p.coords.longitude];NW.acc=p.coords.accuracy;go()},()=>go(),{enableHighAccuracy:true,timeout:10000,maximumAge:30000})};
 function nwList(){const l=sites.filter(s=>s.actif!==false&&s.categorie_site===NW.cat).map(s=>({s,d:NW.pos&&hasGeo(s)?km(NW.pos,[+s.latitude,+s.longitude])*1000:null}))
   .filter(x=>!hasGeo(x.s)||(x.d!=null&&x.d<=NWDIST)).sort((a,b)=>(a.d==null)-(b.d==null)||(a.d??0)-(b.d??0)||String(a.s.nom).localeCompare(String(b.s.nom),"fr"));
- $("nwinfo").innerHTML=(NW.pos?`Équipements « ${esc(SCAT[NW.cat])} » à moins de ${NWDIST} m de votre position, ou sans coordonnées GPS.`:`Votre position n'est pas disponible : seuls les équipements « ${esc(SCAT[NW.cat])} » sans coordonnées GPS sont proposés.`)
+ $("nwinfo").innerHTML=(NW.pos?`Équipements « ${esc(SCAT[NW.cat])} » à moins de ${NWDIST} m ${NW.at?"du point choisi sur la carte":"de votre position"}, ou sans coordonnées GPS.`:`Votre position n'est pas disponible : seuls les équipements « ${esc(SCAT[NW.cat])} » sans coordonnées GPS sont proposés.`)
   +(l.length?" S'il s'agit de l'un d'eux, choisissez-le : sa fiche s'ouvre en modification.":"");
  $("nwlist").innerHTML=l.length?l.map(x=>`<button type="button" class="nwit" data-ns="${x.s.id}"><b>${esc(x.s.nom)}</b><span class="meta">${esc([x.s.code,[x.s.numero,x.s.adresse].filter(Boolean).join(" ")].filter(Boolean).join(" · "))}</span><span class="nwd">${x.d!=null?Math.round(x.d)+" m":"sans coordonnées"}</span></button>`).join(""):'<p class="empty">Aucun équipement existant ne correspond : vous pouvez créer la fiche.</p>'}
 $("nwlist").onclick=e=>{const b=e.target.closest("[data-ns]");if(!b)return;const s=sites.find(x=>x.id===+b.dataset.ns);$("dNw").close();if(s)openEd(s,false)};
-$("nwign").onclick=()=>{$("dNw").close();openEd(null,false,{cat:NW.cat,pos:NW.pos,acc:NW.acc})};
+$("nwign").onclick=()=>{$("dNw").close();openEd(null,false,{cat:NW.cat,pos:NW.pos,acc:NW.acc,at:!!NW.at})};
 
 // ===== RÉVOCATION (l'équipement reste en base mais n'est plus visible) =====
 const MREV={non_sportif:"Équipement non sportif",supprime:"Équipement supprimé"};
@@ -407,7 +412,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.9.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.10.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};
