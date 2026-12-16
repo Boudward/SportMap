@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.6.1 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.7.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -16,7 +16,7 @@ const CCOL={gymnase:"#1a73e8",salle_sports:"#9334e6",stade:"#188038",peps:"#e871
 const CENTRE=(window.SI_CARTE&&window.SI_CARTE.centre)||[43.6108,3.8767],ZOOM=(window.SI_CARTE&&window.SI_CARTE.zoom)||12; // Montpellier
 let TYPO=[]; // typologies : [{code, designation, ordre}] (table typologies)
 const tlab=c=>{const t=TYPO.find(x=>x.code===c);return t?t.designation:c?c+" (hors liste)":""};
-let me, sites=[], tab="l", POS=null, SORT={k:"nom",d:1};
+let me, sites=[], tab="m", POS=null, SORT={k:"nom",d:1};
 const esc = s => String(s??"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const opts = (o,all)=>(all!=null?`<option value="">${all}</option>`:"")+Object.entries(o).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join("");
 const norm = s => String(s??"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").trim();
@@ -79,7 +79,7 @@ async function phRender(o){if(!PH()||!$("phz"))return;PHC={o};const r=await phLo
  if(r.error){$("phz").innerHTML=`<p class="msg">${esc(errMsg(r.error))}</p>`;return}PHL=r.data;const il=phIllu(PHL);
  $("phill").innerHTML=il?`<img class="illu" alt="Photo d'illustration du site" src="${esc(phU(il))}">`:"";
  $("phz").innerHTML=(PHL.length?`<h3>Photos (${PHL.length})</h3>${phGrid(PHL,"o")}${canEd()?'<p class="meta">Ouvrez une photo pour la choisir comme illustration ou la supprimer.</p>':""}`:"")
- +(canEd()&&PHL.length<PHN?`<label class="phadd">📷 Ajouter des photos<input type="file" id="phf" accept="image/*" multiple></label>`:"")+`<p class="msg" id="phm"></p>`}
+ +(canEd()&&PHL.length<PHN?`<label class="phadd">📷 Prendre une photo<input type="file" id="phf" accept="image/*" capture="environment"></label>`:"")+`<p class="msg" id="phm"></p>`}
 async function phCompress(file,max){let bmp;
  try{bmp=await createImageBitmap(file,{imageOrientation:"from-image"})}catch(_){bmp=await new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);res(im)};im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error("Format d'image non pris en charge (utilisez JPEG ou PNG)"))};im.src=u})}
  const W0=bmp.width||bmp.naturalWidth,H0=bmp.height||bmp.naturalHeight;if(!W0||!H0)throw new Error("Image illisible");
@@ -108,7 +108,7 @@ function phStageClear(){PHST.forEach(p=>URL.revokeObjectURL(p.url));PHST=[];phSt
 function phStageRender(){const z=$("ed_ph");if(!z)return;if(!PH()||!canEd()){z.innerHTML="";return}
  z.innerHTML=(PHST.length?`<h3 style="margin:0">Photos à envoyer (${PHST.length})</h3><div class="phg">${PHST.map((p,i)=>`<div class="phw"><button type="button" class="ph" data-ph="${i}" data-pz="s" aria-label="Agrandir la photo ${i+1}"><img src="${p.url}" alt="Photo ${i+1}"></button><button type="button" class="ic phx" data-phx="${i}" title="Retirer cette photo" aria-label="Retirer la photo ${i+1}">${TRASH}</button></div>`).join("")}</div>
   <label class="ck"><input type="checkbox" id="ed_pi"${ED_ONSITE||!ED_NPH?" checked":""}> Utiliser la première comme photo d'illustration du site</label>`:"")
- +(PHST.length+ED_NPH<PHN?`<label class="phadd">📷 Prendre ou ajouter une photo<input type="file" id="edphf" accept="image/*" capture="environment"></label>`:`<p class="meta">Maximum ${PHN} photos par site.</p>`)+`<p class="msg" id="edphm"></p>`}
+ +(PHST.length+ED_NPH<PHN?`<label class="phadd">📷 Prendre une photo<input type="file" id="edphf" accept="image/*" capture="environment"></label>`:`<p class="meta">Maximum ${PHN} photos par site.</p>`)+`<p class="msg" id="edphm"></p>`}
 async function phStagePick(inp){const fs=[...inp.files];inp.value="";if(!fs.length)return;const m=$("edphm");
  for(const f of fs.slice(0,Math.max(0,PHN-ED_NPH-PHST.length))){if(m)m.textContent="Compression de la photo…";
   try{const {blob,w,h}=await phCompress(f,PHMAX);PHST.push({blob,w,h,url:URL.createObjectURL(blob),name:f.name||"photo",taille_octets:blob.size,auteur:nm(),created_at:new Date().toISOString()})}catch(e){if(m)m.textContent=errMsg(e);return}}
@@ -152,18 +152,17 @@ let NPH={};
 $("rfr").onclick=load;
 
 // ===== FILTRES, LISTE, CARTE =====
-function fillFilters(){const keep=["f_p","f_c","f_s","f_m"].map(i=>$(i).value);
- $("f_p").innerHTML=opts(SPROP,"Ville et Métropole");$("f_c").innerHTML=opts(SCAT,"Toutes");$("f_s").innerHTML=opts(SSEC,"Tous")+'<option value="-">Sans secteur</option>';
+function fillFilters(){const keep=["f_p","f_c"].map(i=>$(i).value);
+ $("f_p").innerHTML=opts(SPROP,"Ville et Métropole");$("f_c").innerHTML=opts(SCAT,"Toutes");
  const com=[...new Set(sites.map(s=>s.commune).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
- $("f_m").innerHTML='<option value="">Toutes</option>'+com.map(c=>`<option>${esc(c)}</option>`).join("");
  $("dlCom").innerHTML=com.map(c=>`<option value="${esc(c)}">`).join("");
  const dl=(id,k)=>$(id).innerHTML=[...new Set(sites.map(s=>s[k]).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join("");
  const kt=$("f_t").value,hl=[...new Set(sites.map(s=>s.typologie).filter(c=>c&&!TYPO.some(t=>t.code===c)))].sort();
  $("f_t").innerHTML='<option value="">Toutes</option>'+TYPO.map(t=>`<option value="${esc(t.code)}">${esc(t.designation)}</option>`).join("")+hl.map(c=>`<option value="${esc(c)}">${esc(c)} (hors liste)</option>`).join("")+'<option value="-">Sans typologie</option>';$("f_t").value=kt;
- ["f_p","f_c","f_s","f_m"].forEach((i,n)=>$(i).value=keep[n])}
-["f_q","f_p","f_c","f_s","f_m","f_v","f_e","f_t"].forEach(i=>$(i).addEventListener("input",render));
-function filtered(){const q=norm($("f_q").value),ty=$("f_t").value,e=$("f_e").value,p=$("f_p").value,c=$("f_c").value,se=$("f_s").value,co=$("f_m").value,v=$("f_v").value;
- let r=sites.filter(s=>s.actif!==false).filter(s=>(!p||(p==="-"?!s.proprietaire:s.proprietaire===p))&&(!ty||(ty==="-"?!s.typologie:s.typologie===ty))&&(!c||s.categorie_site===c)&&(!se||(se==="-"?!s.secteur:s.secteur===se))&&(!co||s.commune===co)
+ ["f_p","f_c"].forEach((i,n)=>$(i).value=keep[n])}
+["f_q","f_p","f_c","f_v","f_e","f_t"].forEach(i=>$(i).addEventListener("input",render));
+function filtered(){const q=norm($("f_q").value),ty=$("f_t").value,e=$("f_e").value,p=$("f_p").value,c=$("f_c").value,v=$("f_v").value;
+ let r=sites.filter(s=>s.actif!==false).filter(s=>(!p||(p==="-"?!s.proprietaire:s.proprietaire===p))&&(!ty||(ty==="-"?!s.typologie:s.typologie===ty))&&(!c||s.categorie_site===c)
   &&(!v||(v==="oui"?!!s.verifie_le:v==="non"?!s.verifie_le:v==="prov"?isProv(s.code):!hasGeo(s)))
   &&(!e||(e==="oui")===!!s.erp)
   &&(!q||norm([s.nom,s.code,s.numero,s.adresse,s.commune,s.ref_cadastrale,s.typologie,tlab(s.typologie),SCAT[s.categorie_site]].join(" ")).includes(q)));
@@ -197,21 +196,21 @@ const pinIcon=(c,big)=>L.divIcon({className:"",iconSize:big?[28,28]:[22,22],icon
 function fonds(m){const plan=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(m);
  const ortho=L.tileLayer("https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",{maxZoom:19,attribution:"© IGN"});
  L.control.layers({"Plan":plan,"Photo aérienne (IGN)":ortho}).addTo(m)}
-// Repères qui se chevauchent (mêmes coordonnées ou très proches) : regroupés en une pastille numérotée ;
-// à partir du zoom SPREADZ, ils s'écartent en éventail autour de leur position réelle et deviennent tous cliquables.
-const SPREADZ=17,NEAR=14;let MPTS=[];
-const grpIcon=n=>L.divIcon({className:"",iconSize:[30,30],iconAnchor:[15,15],html:`<div class="grp">${n}</div>`});
+// Équipements au même endroit (moins de SAME mètres les uns des autres, ex. coordonnées identiques) : à tous les zooms,
+// écartés en éventail autour de leur position réelle (en spirale au-delà de 8), reliés à elle par un trait fin ;
+// chacun reste visible et cliquable. Les équipements simplement voisins se séparent d'eux-mêmes en zoomant.
+const SAME=3;let MPTS=[];
 function siteMarker(s,ll){return L.marker(ll,{icon:s.verifie_le?pinIcon(colOf(s)):warnIcon(colOf(s)),title:s.nom+(s.verifie_le?"":" (non vérifié sur place)")}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`)}
+function fan(n){if(n<=8){const R=Math.max(24,n*6);return [...Array(n)].map((_,i)=>{const t=2*Math.PI*i/n-Math.PI/2;return L.point(R*Math.cos(t),R*Math.sin(t))})}
+ const out=[];let leg=22,ang=0;for(let i=0;i<n;i++){ang+=26/leg+i*0.0005;out.push(L.point(leg*Math.cos(ang),leg*Math.sin(ang)));leg+=2*Math.PI*4.5/ang}return out}
 function placeMarkers(){if(!MAP)return;MLAY.clearLayers();const z=MAP.getZoom(),pts=MPTS.map(s=>({s,ll:L.latLng(+s.latitude,+s.longitude)}));pts.forEach(p=>p.px=MAP.project(p.ll,z));
  const used=new Set(),groups=[];
- pts.forEach((p,i)=>{if(used.has(i))return;const g=[p];used.add(i);pts.forEach((q,j)=>{if(!used.has(j)&&p.px.distanceTo(q.px)<NEAR){g.push(q);used.add(j)}});groups.push(g)});
+ pts.forEach((p,i)=>{if(used.has(i))return;const g=[p];used.add(i);pts.forEach((q,j)=>{if(!used.has(j)&&p.ll.distanceTo(q.ll)<SAME){g.push(q);used.add(j)}});groups.push(g)});
  groups.forEach(g=>{if(g.length===1){siteMarker(g[0].s,g[0].ll).addTo(MLAY);return}
-  const cx=g.reduce((a,p)=>a+p.px.x,0)/g.length,cy=g.reduce((a,p)=>a+p.px.y,0)/g.length,c=L.point(cx,cy),cll=MAP.unproject(c,z);
-  if(z<SPREADZ){L.marker(cll,{icon:grpIcon(g.length),title:`${g.length} équipements à cet endroit : zoomez pour les séparer`}).on("click",()=>MAP.setView(cll,Math.max(SPREADZ,z+1))).addTo(MLAY);return}
-  const R=Math.max(26,g.length*7);
-  g.sort((a,b)=>String(a.s.nom).localeCompare(String(b.s.nom),"fr",{numeric:true})).forEach((p,i)=>{const t=2*Math.PI*i/g.length-Math.PI/2,ll=MAP.unproject(c.add(L.point(R*Math.cos(t),R*Math.sin(t))),z);
-   L.polyline([p.ll,ll],{color:"#5f6368",weight:1,opacity:.8,interactive:false}).addTo(MLAY);siteMarker(p.s,ll).addTo(MLAY)});
-  L.circleMarker(cll,{radius:3,color:"#5f6368",weight:1,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(MLAY)})}
+  const c=L.point(g.reduce((a,p)=>a+p.px.x,0)/g.length,g.reduce((a,p)=>a+p.px.y,0)/g.length),cll=MAP.unproject(c,z),off=fan(g.length);
+  g.sort((a,b)=>String(a.s.nom).localeCompare(String(b.s.nom),"fr",{numeric:true})).forEach((p,i)=>{const ll=MAP.unproject(c.add(off[i]),z);
+   L.polyline([p.ll,ll],{color:"#5f6368",weight:1,opacity:.7,interactive:false}).addTo(MLAY);siteMarker(p.s,ll).addTo(MLAY)});
+  L.circleMarker(cll,{radius:2.5,color:"#5f6368",weight:1,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(MLAY)})}
 function drawMap(list){if(!LOK()){$("map").innerHTML='<div class="nomap">La carte n\'est pas disponible : déposez la bibliothèque Leaflet dans le dossier <b>lib/leaflet/</b> (voir LISEZ-MOI.txt).</div>';return}
  if(!MAP){MAP=L.map("map").setView(CENTRE,ZOOM);fonds(MAP);MLAY=L.layerGroup().addTo(MAP);MAP.on("zoomend",placeMarkers);
   MAP.on("popupopen",e=>{const b=e.popup.getElement().querySelector("[data-fi]");if(b)b.onclick=()=>openFi(+b.dataset.fi)})}
@@ -233,7 +232,7 @@ function openFi(id){const s=sites.find(x=>x.id===id);if(!s)return;CUR=s;history.
   ${s.actif===false?`<div class="verif rev"><b>Équipement révoqué</b> : ${esc(MREV[s.motif_revocation]||"motif non renseigné")}${s.revoque_le?`, le ${dDay(s.revoque_le)}`:""}${s.revoque_par_nom?" par "+esc(s.revoque_par_nom):""}. Il n'est plus visible dans l'inventaire.</div>`:""}
   <div class="verif${s.verifie_le?"":" no"}">${s.verifie_le?`Vérifié sur place le <b>${dDay(s.verifie_le)}</b>${s.verifie_par_nom?" par "+esc(s.verifie_par_nom):""}`:"<b>Jamais vérifié sur place.</b>"}</div>
   <dl class="fi">${isProv(s.code)?`<dt>Code</dt><dd>${esc(s.code)} <span class="tag s-att">provisoire</span> en attente du code attribué dans AS-Tech</dd>`:row("Code AS-Tech",s.code)}${row("Adresse",[[s.numero,s.adresse].filter(Boolean).join(" "),s.commune].filter(Boolean).join(", "))}
-  ${row("Référence cadastrale",s.ref_cadastrale)}${row("Typologie",tlab(s.typologie))}<dt>ERP</dt><dd>${s.erp?"Oui":"Non"}</dd>
+  ${row("Référence cadastrale",s.ref_cadastrale)}${row("Typologie AS-Tech",tlab(s.typologie))}<dt>ERP</dt><dd>${s.erp?"Oui":"Non"}</dd>
   ${row("Coordonnées GPS",hasGeo(s)?`${(+s.latitude).toFixed(6)}, ${(+s.longitude).toFixed(6)}${s.gps_precision?` (±${s.gps_precision} m${s.gps_releve_le?", relevé le "+dDay(s.gps_releve_le):""})`:""}`:"")}
   ${row("Notes",s.notes)}
   ${row("Dernière modification",s.updated_at?tlTime(s.updated_at)+(s.maj_par_nom?" par "+s.maj_par_nom:""):"")}</dl>
@@ -320,9 +319,6 @@ $("vrows").onclick=e=>{const r=e.target.closest("tr[data-v]");if(r)openFi(+r.dat
 // ===== EXPORT / IMPORT CSV =====
 const CSVF=["code","nom","proprietaire","categorie_site","secteur","numero","adresse","code_postal","commune","ref_cadastrale","genre","usage","typologie","parent","erp","latitude","longitude","gps_precision","fonction_comptable","sous_fonction","notes","verifie_le","verifie_par_nom","actif"];
 const CSVH={categorie_site:"categorie",verifie_par_nom:"verifie_par",proprietaire:"gestion"};
-$("xcsv").onclick=()=>{const q=v=>{v=v==null?"":String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
- const csv="﻿"+[CSVF.map(f=>CSVH[f]||f).join(";"),...filtered().map(s=>CSVF.map(f=>q(f==="verifie_le"&&s[f]?dDay(s[f]):s[f])).join(";"))].join("\r\n");
- const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download=`inventaire_sites_${today()}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3)};
 function parseCSV(txt){txt=txt.replace(/^﻿/,"");const l0=txt.split(/\r?\n/)[0]||"",sep=(l0.match(/;/g)||[]).length>=(l0.match(/,/g)||[]).length?";":",",rows=[];let row=[],cur="",qt=false;
  for(let i=0;i<txt.length;i++){const c=txt[i];if(qt){if(c==='"'){if(txt[i+1]==='"'){cur+='"';i++}else qt=false}else cur+=c}else if(c==='"')qt=true;else if(c===sep){row.push(cur);cur=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&txt[i+1]==="\n")i++;row.push(cur);rows.push(row);row=[];cur=""}else cur+=c}
  if(cur||row.length){row.push(cur);rows.push(row)}const head=(rows.shift()||[]).map(h=>norm(h));
@@ -377,7 +373,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.6.1",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.7.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};
