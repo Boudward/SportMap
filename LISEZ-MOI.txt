@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.7.2 (16/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.8.0 (16/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -25,8 +25,9 @@ Hors application :
   sql/migration_1_5_0_revocation.sql   révocation des équipements (motif obligatoire), code non modifiable depuis l'appli.
   sql/migration_1_6_0_categories.sql   catégories piscine, tennis de table, agrès fitness (reclassement des « Autre »),
                                        suppression des champs contact, téléphone et accès, référence cadastrale verrouillée.
+  sql/migration_1_8_0_multisports.sql  catégorie Multisports / City-stade (reclassement des 13 équipements concernés).
   sql/archives/                        anciens imports, à ne plus exécuter.
-  sql/schema_complet_1_6_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
+  sql/schema_complet_1_8_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
                                  profiles, demandes_compte, parametres, sites, photos, photos_supprimees, audit_log,
                                  droits (RLS) par rôle, bucket privé « photos ».
                                  Fin du fichier : requête pour désigner le premier administrateur.
@@ -43,7 +44,7 @@ Rôles :
 Le contrôle est fait par la base (RLS et déclencheurs), pas seulement par l'interface.
 
 Mise en service :
-  1. Supabase : exécuter sql/schema_complet_1_6_0.sql (base vierge) ;
+  1. Supabase : exécuter sql/schema_complet_1_8_0.sql (base vierge) ;
      Authentication > URL Configuration : Site URL = https://boudward.github.io/SportMap/ (et l'ajouter aux Redirect URLs).
   2. Compléter config.js (Project URL + clé anon).
   3. GitHub : Settings > Pages > Deploy from a branch > main / (root).
@@ -89,3 +90,7 @@ Version 1.7.2 (16/12/2026) : sur la carte, les équipements Métropole prennent 
   légende « ! à vérifier ».
 Logo (16/12/2026, affichage seul, sans changement de version) : nouveau logo épingle quatre couleurs, redessiné en vectoriel
   (logo.svg) d'après l'image fournie ; icônes et favicon régénérés. Logos précédents conservés dans logo/ (rouge, couleurs, original).
+Version 1.8.0 (16/12/2026) : création d'un équipement en deux étapes : la catégorie, puis la liste des équipements existants
+  de cette catégorie sans coordonnées GPS ou à moins de 200 m de la position de l'appareil ; en choisir un ouvre sa fiche en
+  modification, « Ignorer » crée une nouvelle fiche avec la catégorie et la position déjà renseignées. Catégorie Multisports /
+  City-stade (rouge) ; « Agrès fitness » renommé « Agrès », en magenta.
