@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.10.0 (16/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.11.0 (17/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -102,3 +102,6 @@ Version 1.9.0 (16/12/2026) : champ Nom court (AS-Tech), rempli pour les 394 équ
   modifiables par l'admin uniquement (contrôle par la base) ; « Nom court » ajouté à l'export pour AS-Tech.
 Version 1.10.0 (16/12/2026) : appui long sur la carte (clic droit sur ordinateur) : « Créer un équipement ici » ouvre la création
   habituelle en deux étapes, les équipements proposés étant ceux à moins de 200 m du point choisi, et la fiche reprend ses coordonnées.
+Version 1.11.0 (17/12/2026) : « Créer des équipements similaires » dans la fiche (éditeurs) : jusqu'à 10 copies d'un équipement,
+  seul le nom change (modèle de nom avec {n} et numéro de départ, aperçu), même emplacement que le modèle ou placement de chacun
+  sur la carte ; photos, vérification et précision GPS non recopiées ; un code provisoire P… par équipement.

@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.10.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.11.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -226,7 +226,8 @@ function placeMarkers(){if(!MAP)return;MLAY.clearLayers();const z=MAP.getZoom(),
 function drawMap(list){if(!LOK()){$("map").innerHTML='<div class="nomap">La carte n\'est pas disponible : déposez la bibliothèque Leaflet dans le dossier <b>lib/leaflet/</b> (voir LISEZ-MOI.txt).</div>';return}
  if(!MAP){MAP=L.map("map",{tapHold:true}).setView(CENTRE,ZOOM);fonds(MAP);MLAY=L.layerGroup().addTo(MAP);MAP.on("zoomend",placeMarkers);
   // appui long sur téléphone (clic droit sur ordinateur) : proposer de créer un équipement à cet endroit
-  MAP.on("contextmenu",e=>{if(!canEd())return;const ll=e.latlng;
+  MAP.on("click",e=>{if(SIMP)simPoint(e.latlng)});
+  MAP.on("contextmenu",e=>{if(SIMP)return;if(!canEd())return;const ll=e.latlng;
    L.popup({className:"lpop"}).setLatLng(ll).setContent(`<div class="meta" style="margin:0 0 6px">${ll.lat.toFixed(6)}, ${ll.lng.toFixed(6)}</div><button type="button" data-newat="${ll.lat},${ll.lng}">＋ Créer un équipement ici</button>`).openOn(MAP)});
   MAP.on("popupopen",e=>{const el=e.popup.getElement(),b=el.querySelector("[data-fi]"),n=el.querySelector("[data-newat]");if(b)b.onclick=()=>openFi(+b.dataset.fi);
    if(n)n.onclick=()=>{MAP.closePopup();const [la,lo]=n.dataset.newat.split(",").map(Number);nwOpen([la,lo])}})}
@@ -255,11 +256,11 @@ function openFi(id){const s=sites.find(x=>x.id===id);if(!s)return;CUR=s;history.
   ${row("Dernière modification",s.updated_at?tlTime(s.updated_at)+(s.maj_par_nom?" par "+s.maj_par_nom:""):"")}</dl>
   ${hasGeo(s)?"":'<p class="meta off">Ce site n\'est pas encore localisé.</p>'}
   ${PH()?'<div id="phz"></div>':""}
-  <div class="btns">${s.actif===false?(staff()?'<button id="fiR">Rétablir l\'équipement</button>':""):canEd()?'<button class="cta" id="fiS">📍 Mettre à jour sur place</button><button id="fiE">Modifier</button><button class="sec danger" id="fiV">Révoquer…</button>':""}
+  <div class="btns">${s.actif===false?(staff()?'<button id="fiR">Rétablir l\'équipement</button>':""):canEd()?'<button class="cta" id="fiS">📍 Mettre à jour sur place</button><button id="fiE">Modifier</button><button class="sec" id="fiD">Créer des équipements similaires</button><button class="sec danger" id="fiV">Révoquer…</button>':""}
   <a class="btn sec" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${dest}">Itinéraire</a>
   ${hasGeo(s)?`<a class="btn sec" target="_blank" rel="noopener noreferrer" href="https://waze.com/ul?ll=${dest}&navigate=yes">Waze</a><button class="sec" id="fiC">Copier le lien de la fiche</button>`:""}</div>`;
  $("fiX").onclick=()=>$("dFi").close();
- if($("fiS"))$("fiS").onclick=()=>openEd(s,true);if($("fiV"))$("fiV").onclick=()=>openRv(s);if($("fiR"))$("fiR").onclick=()=>retablir(s);if($("fiE"))$("fiE").onclick=()=>openEd(s,false);
+ if($("fiS"))$("fiS").onclick=()=>openEd(s,true);if($("fiV"))$("fiV").onclick=()=>openRv(s);if($("fiD"))$("fiD").onclick=()=>openSim(s);if($("fiR"))$("fiR").onclick=()=>retablir(s);if($("fiE"))$("fiE").onclick=()=>openEd(s,false);
  if($("fiC"))$("fiC").onclick=()=>navigator.clipboard.writeText(location.href).then(()=>{$("fiC").textContent="Lien copié"},()=>prompt("Lien de la fiche :",location.href));
  if(!$("dFi").open)$("dFi").showModal();phRender(s)}
 $("dFi").addEventListener("close",()=>{CUR=null;history.replaceState(null,"",location.pathname+location.search)});
@@ -340,6 +341,33 @@ function nwList(){const l=sites.filter(s=>s.actif!==false&&s.categorie_site===NW
 $("nwlist").onclick=e=>{const b=e.target.closest("[data-ns]");if(!b)return;const s=sites.find(x=>x.id===+b.dataset.ns);$("dNw").close();if(s)openEd(s,false)};
 $("nwign").onclick=()=>{$("dNw").close();openEd(null,false,{cat:NW.cat,pos:NW.pos,acc:NW.acc,at:!!NW.at})};
 
+// ===== ÉQUIPEMENTS SIMILAIRES : créer jusqu'à SIMMAX copies d'un équipement, seul le nom change =====
+const SIMMAX=10,SIMCOPY=["proprietaire","categorie_site","secteur","numero","adresse","code_postal","commune","ref_cadastrale","genre","usage","typologie","parent","erp","notes"];
+let SIM=null,SIMP=null; // SIMP : placement sur la carte en cours {names,pts,lay}
+function simNames(){const n=Math.floor(+$("sm_n").value),d=Math.floor(+$("sm_d").value),pat=$("sm_p").value.trim();
+ if(!(n>=1&&n<=SIMMAX)||!(d>=0)||!pat)return null;return [...Array(n)].map((_,i)=>pat.includes("{n}")?pat.split("{n}").join(String(d+i)):`${pat} ${d+i}`)}
+function simPreview(){const l=simNames();$("sm_v").innerHTML=l?l.map(x=>`<li>${esc(x)}</li>`).join(""):'<li class="msg">Indiquez un nombre entre 1 et '+SIMMAX+', un numéro de départ et un modèle de nom.</li>';$("sm_ok").disabled=!l}
+function openSim(s){SIM=s;const m=String(s.nom).match(/^(.*?)(\d+)\s*$/);
+ $("sm_p").value=m?m[1].trimEnd()+" {n}":s.nom+" {n}";$("sm_d").value=m?+m[2]+1:2;$("sm_n").value=1;$("sm_src").textContent=s.nom;
+ document.querySelector('input[name="smpos"][value="meme"]').checked=true;document.querySelector('input[name="smpos"][value="meme"]').disabled=!hasGeo(s);
+ if(!hasGeo(s))document.querySelector('input[name="smpos"][value="carte"]').checked=true;$("smmsg").textContent="";simPreview();
+ if($("dFi").open)$("dFi").close();$("dSim").showModal()}
+["sm_n","sm_d","sm_p"].forEach(i=>$(i).addEventListener("input",simPreview));
+$("sm_ok").onclick=()=>{const names=simNames();if(!names)return;const carte=document.querySelector('input[name="smpos"]:checked').value==="carte";
+ if(!carte){simCreate(names,names.map(()=>[+SIM.latitude,+SIM.longitude]));return}
+ $("dSim").close();setTab("m");SIMP={names,pts:[],lay:L.layerGroup().addTo(MAP)};if(hasGeo(SIM))MAP.setView([+SIM.latitude,+SIM.longitude],Math.max(MAP.getZoom(),18));simBar()};
+function simBar(){const b=$("simbar");if(!SIMP){b.classList.add("hide");return}b.classList.remove("hide");
+ $("simtxt").innerHTML=`Touchez la carte à l'emplacement de <b>${esc(SIMP.names[SIMP.pts.length])}</b> (${SIMP.pts.length+1} sur ${SIMP.names.length})`}
+function simPoint(ll){SIMP.pts.push([ll.lat,ll.lng]);L.marker(ll,{icon:pinIcon("#ea4335",true),title:SIMP.names[SIMP.pts.length-1]}).addTo(SIMP.lay);
+ if(SIMP.pts.length<SIMP.names.length){simBar();return}const p=SIMP;simEnd();simCreate(p.names,p.pts)}
+function simEnd(){if(SIMP&&SIMP.lay)MAP.removeLayer(SIMP.lay);SIMP=null;simBar()}
+$("simx").onclick=simEnd;$("simu").onclick=()=>{if(!SIMP||!SIMP.pts.length)return;SIMP.pts.pop();SIMP.lay.clearLayers();SIMP.pts.forEach((q,i)=>L.marker(q,{icon:pinIcon("#ea4335",true),title:SIMP.names[i]}).addTo(SIMP.lay));simBar()};
+async function simCreate(names,pts){if(!confirm(`Créer ${names.length} équipement(s) sur le modèle de « ${SIM.nom} » ?\n\n`+names.join("\n")))return;
+ const rows=names.map((nom,i)=>{const r={nom,maj_par:me.id,maj_par_nom:nm()};SIMCOPY.forEach(k=>{if(SIM[k]!==undefined)r[k]=SIM[k]});r.latitude=pts[i][0];r.longitude=pts[i][1];return r});
+ const {data,error}=await sb.from("sites").insert(rows).select("id,code,nom");if(error){alert("Création impossible : "+errMsg(error));return}
+ if($("dSim").open)$("dSim").close();await load();setTab("m");
+ $("f_n").textContent=`${data.length} équipement(s) créé(s) : ${data.map(d=>d.code).join(", ")}`;alert(`${data.length} équipement(s) créé(s) :\n`+data.map(d=>`${d.code} – ${d.nom}`).join("\n"))}
+
 // ===== RÉVOCATION (l'équipement reste en base mais n'est plus visible) =====
 const MREV={non_sportif:"Équipement non sportif",supprime:"Équipement supprimé"};
 let RV=null;
@@ -412,7 +440,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.10.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.11.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};
