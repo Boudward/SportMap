@@ -189,12 +189,16 @@ $("lhr").onclick=e=>{const b=e.target.closest("[data-s]");if(!b)return;const k=b
 $("lrows").onclick=e=>{const r=e.target.closest("tr[data-id]");if(r)openFi(+r.dataset.id)};
 function setTab(t){tab=t;$("ad").classList.add("hide");$("flt").classList.remove("hide");$("tabl").classList.toggle("on",t==="l");$("tabm").classList.toggle("on",t==="m");render();if(t==="m"&&MAP)setTimeout(()=>MAP.invalidateSize(),50)}
 $("tabl").onclick=()=>setTab("l");$("tabm").onclick=()=>setTab("m");
-$("leg").innerHTML=Object.entries(SCAT).map(([k,v])=>`<span><span class="dot" style="background:${CCOL[k]}"></span>${v}</span>`).join("")+`<span><b style="font-size:16px;line-height:1">!</b>&nbsp;à vérifier</span>`;
+$("leg").innerHTML=Object.entries(SCAT).map(([k,v])=>`<span><span class="dot" style="background:${CCOL[k]}"></span>${v}</span>`).join("")+`<span><b style="font-size:16px;line-height:1">?</b>&nbsp;à vérifier</span><span><b style="font-size:16px;line-height:1">!</b>&nbsp;créé ou déplacé, à vérifier</span>`;
 // carte : Leaflet (lib/leaflet), fonds OpenStreetMap et photo aérienne IGN
 let MAP=null,MLAY=null,MEMK=null,FIT=false;
 const LOK=()=>typeof L!=="undefined"&&L.map;
 const warnIcon=(c,z)=>{const H=Math.round(Math.min(52,Math.max(30,30+((z||14)-12)*4))),W=Math.round(H/3); // « ! » fin, angles droits, plus grand en zoomant
  return L.divIcon({className:"",iconSize:[W,H],iconAnchor:[W/2,H],popupAnchor:[0,-H+4],html:`<svg class="excl" width="${W}" height="${H}" viewBox="0 0 10 30" preserveAspectRatio="none" aria-hidden="true"><path d="M2.5 1h5v19h-5zM2.5 23h5v5h-5z" fill="${c}" stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`})};
+const qIcon=(c,z)=>{const H=Math.round(Math.min(52,Math.max(30,30+((z||14)-12)*4))),W=Math.round(H*.55); // « ? » même style que le « ! »
+ return L.divIcon({className:"",iconSize:[W,H],iconAnchor:[W/2,H],popupAnchor:[0,-H+4],html:`<svg class="excl" width="${W}" height="${H}" viewBox="0 0 16 30" preserveAspectRatio="none" aria-hidden="true"><path d="M3.2 9.5A4.8 4.8 0 1 1 10.6 13.6C8.9 14.7 8 15.6 8 17.6V20.5" fill="none" stroke="#fff" stroke-width="6.2"/><path d="M5.5 23h5v5h-5z" fill="${c}" stroke="#fff" stroke-width="1.5"/><path d="M3.2 9.5A4.8 4.8 0 1 1 10.6 13.6C8.9 14.7 8 15.6 8 17.6V20.5" fill="none" stroke="${c}" stroke-width="3.4"/></svg>`})};
+// État d'un site sur la carte : vérifié (pastille), créé dans l'appli ou déplacé et pas encore vérifié (« ! »), sinon jamais vérifié (« ? »)
+const etat=s=>s.verifie_le?"ok":(isProv(s.code)||s.gps_releve_le)?"modif":"q";
 const pinIcon=(c,big)=>L.divIcon({className:"",iconSize:big?[28,28]:[22,22],iconAnchor:big?[14,28]:[11,22],popupAnchor:[0,-20],html:`<div class="pin" style="background:${c}${big?";width:28px;height:28px":""}"></div>`});
 // Fonds de plan : plan OpenStreetMap, plan IGN, vue satellite (photographies aériennes IGN), et cadastre IGN en surimpression.
 // Le choix est mémorisé sur l'appareil. Échelle métrique en bas à gauche.
@@ -212,7 +216,7 @@ function fonds(m){const o={maxZoom:20,maxNativeZoom:19};
 // écartés en éventail autour de leur position réelle (en spirale au-delà de 8), reliés à elle par un trait fin ;
 // chacun reste visible et cliquable. Les équipements simplement voisins se séparent d'eux-mêmes en zoomant.
 const SAME=3,MAXDEP=100;let MPTS=[]; // MAXDEP : un repère n'est jamais affiché à plus de 100 m de sa position réelle
-function siteMarker(s,ll){return L.marker(ll,{icon:s.verifie_le?pinIcon(colOf(s)):warnIcon(colOf(s),MAP&&MAP.getZoom()),title:s.nom+(s.verifie_le?"":" (à vérifier)")}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`)}
+function siteMarker(s,ll){const e=etat(s),z=MAP&&MAP.getZoom();return L.marker(ll,{icon:e==="ok"?pinIcon(colOf(s)):e==="modif"?warnIcon(colOf(s),z):qIcon(colOf(s),z),title:s.nom+(e==="ok"?"":e==="modif"?" (créé ou déplacé, à vérifier)":" (à vérifier)")}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`)}
 function fan(n){if(n<=8){const R=Math.max(24,n*6);return [...Array(n)].map((_,i)=>{const t=2*Math.PI*i/n-Math.PI/2;return L.point(R*Math.cos(t),R*Math.sin(t))})}
  const out=[];let leg=22,ang=0;for(let i=0;i<n;i++){ang+=26/leg+i*0.0005;out.push(L.point(leg*Math.cos(ang),leg*Math.sin(ang)));leg+=2*Math.PI*4.5/ang}return out}
 function placeMarkers(){if(!MAP)return;MLAY.clearLayers();const z=MAP.getZoom(),pts=MPTS.map(s=>({s,ll:L.latLng(+s.latitude,+s.longitude)}));pts.forEach(p=>p.px=MAP.project(p.ll,z));
