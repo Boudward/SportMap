@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – feuille de style – version 1.11.0 (structure reprise de Stades 3M ; charte inspirée des couleurs de Google Maps) */
+/* INVENTAIRE DES SITES – feuille de style – version 1.12.0 (structure reprise de Stades 3M ; charte inspirée des couleurs de Google Maps) */
 :root{--bg:#f8f9fa;--ink:#202124;--mute:#5f6368;--line:#dadce0;--accent:#1a73e8;--accent2:#1967d2;--warn:#b06000;--amber:#f9ab00;--bad:#d93025;--ok:#188038;--soft:#e8f0fe;--red:#ea4335;--sh:0 1px 2px rgba(60,64,67,.3),0 1px 3px 1px rgba(60,64,67,.15);font-family:Roboto,"Segoe UI",Arial,system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:15px}
 header{background:#fff;color:var(--ink);box-shadow:var(--sh);position:relative;z-index:1000;padding:10px 20px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
@@ -90,3 +90,6 @@ dialog.gpsw{width:min(360px,90vw);height:auto;max-height:none;inset:0;margin:aut
 /* équipements similaires */
 .smv{margin:4px 0 10px;padding-left:22px;max-height:180px;overflow:auto;font-size:14px}
 .simbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--soft);border:1px solid #d2e3fc;border-left:6px solid var(--accent);border-radius:8px;padding:8px 12px;margin-bottom:8px}.simb{display:flex;gap:8px;flex-wrap:wrap}
+/* champs visibles mais non modifiables : grisés */
+input:disabled,select:disabled,textarea:disabled{background:#f1f3f4;color:#5f6368;border-color:#e8eaed;cursor:not-allowed;-webkit-text-fill-color:#5f6368;opacity:1}
+.ck input:disabled+*,.ck:has(input:disabled){color:var(--mute)}

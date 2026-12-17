@@ -1,5 +1,5 @@
 -- =====================================================================================
--- INVENTAIRE DES SITES – schéma complet 1.9.0 (16/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
+-- INVENTAIRE DES SITES – schéma complet 1.12.0 (17/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
 -- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
 -- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
 -- audit_log, fonction marquer_connexion, bucket privé « photos ».
@@ -75,7 +75,7 @@ create table public.sites (
   id bigint generated always as identity primary key,
   code text unique,                      -- code AS-Tech, ou code provisoire P001… attribué par la base
   nom text not null,                     -- désignation
-  nom_court text,                        -- nom court AS-Tech (modifiable par l'admin)
+  nom_court text,                        -- nom court AS-Tech (modifiable par tous les profils sauf le superviseur)
   proprietaire text not null default 'ville' check (proprietaire in ('ville','metropole')),  -- gestion
   categorie_site text not null default 'autre' check (categorie_site in ('gymnase','salle_sports','stade','multisports','peps','boulodrome','piscine','tennis_table','agres_fitness','autre')),
   secteur text check (secteur in ('est','ouest')),
@@ -113,7 +113,7 @@ create sequence if not exists public.sites_code_provisoire_seq;
 
 create or replace function public.sites_avant_maj() returns trigger
 language plpgsql security definer set search_path = public as $$
-declare k text[] := array['fonction_comptable','sous_fonction','maj_par','maj_par_nom','updated_at'];
+declare k text[] := array['nom_court','fonction_comptable','sous_fonction','maj_par','maj_par_nom','updated_at'];
         a text;
 begin
   new.updated_at := now();
@@ -134,8 +134,7 @@ begin
     if auth.uid() is not null and new.ref_cadastrale is distinct from old.ref_cadastrale then
       raise exception 'sites_cadastre_reserve';
     end if;
-    if auth.uid() is not null and not public.est_admin()
-       and (new.parent is distinct from old.parent or new.nom_court is distinct from old.nom_court) then
+    if auth.uid() is not null and not public.est_admin() and new.parent is distinct from old.parent then
       raise exception 'sites_parent_admin';
     end if;
     if nullif(trim(new.code), '') is null then
@@ -258,8 +257,8 @@ create policy parametres_modif   on public.parametres for update to authenticate
 create policy sites_lecture on public.sites for select to authenticated using (public.mon_role() is not null);
 create policy sites_ajout   on public.sites for insert to authenticated with check (public.est_editeur());
 create policy sites_modif   on public.sites for update to authenticated
-  using (public.est_editeur() or public.mon_role() = 'referent_comptable')
-  with check (public.est_editeur() or public.mon_role() = 'referent_comptable');
+  using (public.est_editeur() or public.mon_role() in ('referent_comptable','referent_marche'))
+  with check (public.est_editeur() or public.mon_role() in ('referent_comptable','referent_marche'));
 create policy sites_suppr   on public.sites for delete to authenticated using (public.est_staff());
 
 create policy photos_lecture on public.photos for select to authenticated using (public.mon_role() is not null);
