@@ -29,7 +29,7 @@ Hors application :
   sql/migration_1_9_0_nom_court.sql    champ nom court (repris des exports AS-Tech) ; nom court et parent modifiables par l'admin.
   sql/migration_1_12_0_nom_court_tous.sql  nom court modifiable par tous les profils sauf le superviseur (parent : admin seul).
   sql/migration_1_13_0_suggestions.sql  problèmes et suggestions (bouton ampoule).
-  sql/migration_1_14_0_revocation_doublon.sql  motif de révocation « doublon ».
+  sql/migration_1_14_0_revocation_doublon.sql  motif de révocation « doublon » et code de l'équipement conservé.
   sql/corrections/                     corrections ponctuelles (annulation d'une saisie, suppression d'un bien créé par erreur).
   sql/archives/                        anciens imports, à ne plus exécuter.
   sql/schema_complet_1_14_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
@@ -114,4 +114,5 @@ Version 1.12.0 (17/12/2026) : nom court visible par tous et modifiable par tous 
 Version 1.13.0 (18/12/2026) : bouton ampoule « Un problème ? Une suggestion ? » repris de Stades 3M : tout utilisateur actif
   signale un problème ou propose une amélioration ou une nouvelle fonctionnalité ; l'admin les reçoit (ampoule orange clignotante
   tant qu'un problème n'est pas traité), les classe par priorité, les modifie, les marque traités ou les supprime.
-Version 1.14.0 (18/12/2026) : nouveau motif de révocation « doublon ».
+Version 1.14.0 (18/12/2026) : nouveau motif de révocation « doublon », avec le code AS-Tech de l'équipement conservé (champ
+  doublon_de, contrôlé par la base : un autre équipement actif) ; repris dans la fiche, les équipements révoqués et le registre.

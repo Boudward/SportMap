@@ -81,7 +81,7 @@ $("sug_l").onclick=async e=>{const b=e.target.closest("[data-se],[data-sd]");if(
 $("sug_l").onchange=async e=>{const c=e.target;let error;if(c.dataset.sp!==undefined)({error}=await sb.from("suggestions").update({priorite:c.value}).eq("id",c.dataset.sp));else if(c.dataset.sv!==undefined)({error}=await sb.from("suggestions").update({traitee:c.checked}).eq("id",c.dataset.sv));else return;if(error)alert(errMsg(error));renderSug()};
 $("hlp").onclick=()=>window.open(NOTICE[me&&me.role]||"notices/notice_consultation.html","_blank","noopener,noreferrer");
 
-const ERRS={sites_gps_coherent:"Latitude et longitude doivent être renseignées ensemble.",sites_comptable_seul:"Votre profil ne peut modifier que le nom court.",sites_code_reserve:"Le code ne peut pas être modifié.",sites_cadastre_reserve:"La référence cadastrale ne peut pas être modifiée.",sites_parent_admin:"Seul l'admin peut modifier le parent.",sites_revocation_motif:"Choisissez le motif de la révocation.",sites_retablir_reserve:"Seuls l'admin et le responsable de service peuvent rétablir un équipement.",sites_code_obligatoire:"Le code ne peut pas être vidé."};
+const ERRS={sites_gps_coherent:"Latitude et longitude doivent être renseignées ensemble.",sites_doublon_code:"Indiquez le code AS-Tech de l'équipement conservé.",sites_doublon_lui_meme:"Un équipement ne peut pas être le doublon de lui-même.",sites_doublon_inconnu:"Le code doit être celui d'un autre équipement actif de l'inventaire.",sites_comptable_seul:"Votre profil ne peut modifier que le nom court.",sites_code_reserve:"Le code ne peut pas être modifié.",sites_cadastre_reserve:"La référence cadastrale ne peut pas être modifiée.",sites_parent_admin:"Seul l'admin peut modifier le parent.",sites_revocation_motif:"Choisissez le motif de la révocation.",sites_retablir_reserve:"Seuls l'admin et le responsable de service peuvent rétablir un équipement.",sites_code_obligatoire:"Le code ne peut pas être vidé."};
 const isProv=c=>/^P\d+$/.test(c||""); // code provisoire attribué par la base (P001…), en attente du code AS-Tech
 function errMsg(e){const m=(e&&e.message)||String(e);if(/Could not find the '[^']+' column|schema cache/i.test(m))return "La base de données n'est pas à jour : exécutez la dernière migration SQL.";if(/JWT expired|invalid JWT/i.test(m))return "Votre session a expiré : reconnectez-vous.";for(const k in ERRS)if(m.includes(k))return ERRS[k];
  if(e.code==="23505")return "Cet élément existe déjà (code de site en double ?).";if(e.code==="23503")return "Cet élément est utilisé ailleurs : suppression impossible.";
@@ -277,7 +277,7 @@ function openFi(id){const s=sites.find(x=>x.id===id);if(!s)return;CUR=s;history.
  $("fbody").innerHTML=`<button type="button" class="sec ic xc" id="fiX" title="Fermer" aria-label="Fermer">✕</button>
   <div class="dh"><div><h2 style="padding-right:38px">${esc(s.nom)}</h2><p class="meta" style="margin-top:2px"><span class="dot" style="background:${colOf(s)}"></span>${esc([SPROP[s.proprietaire],SCAT[s.categorie_site],s.secteur?"Secteur "+SSEC[s.secteur]:""].filter(Boolean).join(" · "))}${s.actif===false?' · <span class="off">désactivé</span>':""}</p></div></div>
   <div id="phill"></div>
-  ${s.actif===false?`<div class="verif rev"><b>Équipement révoqué</b> : ${esc(MREV[s.motif_revocation]||"motif non renseigné")}${s.revoque_le?`, le ${dDay(s.revoque_le)}`:""}${s.revoque_par_nom?" par "+esc(s.revoque_par_nom):""}. Il n'est plus visible dans l'inventaire.</div>`:""}
+  ${s.actif===false?`<div class="verif rev"><b>Équipement révoqué</b> : ${esc(motifTxt(s)||"motif non renseigné")}${s.revoque_le?`, le ${dDay(s.revoque_le)}`:""}${s.revoque_par_nom?" par "+esc(s.revoque_par_nom):""}. Il n'est plus visible dans l'inventaire.</div>`:""}
   <div class="verif${s.verifie_le?"":" no"}">${s.verifie_le?`Vérifié sur place le <b>${dDay(s.verifie_le)}</b>${s.verifie_par_nom?" par "+esc(s.verifie_par_nom):""}`:"<b>Jamais vérifié sur place.</b>"}</div>
   <dl class="fi">${isProv(s.code)?`<dt>Code</dt><dd>${esc(s.code)} <span class="tag s-att">provisoire</span> en attente du code attribué dans AS-Tech</dd>`:row("Code AS-Tech",s.code)}${row("Adresse",[[s.numero,s.adresse].filter(Boolean).join(" "),s.commune].filter(Boolean).join(", "))}
   ${row("Nom court",s.nom_court)}${me.role==="admin"?row("Parent",s.parent):""}${row("Référence cadastrale",s.ref_cadastrale)}${row("Typologie AS-Tech",tlab(s.typologie))}<dt>ERP</dt><dd>${s.erp?"Oui":"Non"}</dd>
@@ -406,17 +406,24 @@ async function simCreate(names,pts){if(!confirm(`Créer ${names.length} équipem
 
 // ===== RÉVOCATION (l'équipement reste en base mais n'est plus visible) =====
 const MREV={non_sportif:"Équipement non sportif",supprime:"Équipement supprimé",doublon:"Doublon"};
+const motifTxt=s=>s.motif_revocation==="doublon"&&s.doublon_de?`Doublon de ${s.doublon_de}`:MREV[s.motif_revocation]||"";
+// Doublon : l'équipement conservé doit être un autre équipement actif, désigné par son code AS-Tech
+const rvCible=c=>{c=(c||"").trim();return c&&sites.find(s=>s.code===c&&s.actif!==false&&s.id!==RV.id)};
+function rvDb(){const d=document.querySelector('input[name="rvm"]:checked'),on=!!d&&d.value==="doublon";$("rv_db").classList.toggle("hide",!on);$("rvmsg").textContent="";
+ const c=$("rv_dc").value.trim(),t=rvCible(c),n=$("rv_dn");n.style.color=t?"var(--ok)":"";n.textContent=!c?"Saisissez le code de l'équipement qui reste dans l'inventaire.":t?`Équipement conservé : ${t.nom}${t.commune?" – "+t.commune:""}`:c===RV.code?"C'est le code de l'équipement à révoquer.":"Aucun équipement actif avec ce code."}
+document.querySelectorAll('input[name="rvm"]').forEach(i=>i.addEventListener("change",rvDb));$("rv_dc").addEventListener("input",rvDb);
 let RV=null;
-function openRv(s){RV=s;$("rvT").textContent=s.nom;document.querySelectorAll('input[name="rvm"]').forEach(i=>i.checked=false);$("rvmsg").textContent="";$("rv_ok").disabled=false;$("dRv").showModal()}
+function openRv(s){RV=s;$("rvT").textContent=s.nom;document.querySelectorAll('input[name="rvm"]').forEach(i=>i.checked=false);$("rv_dc").value="";$("rv_db").classList.add("hide");$("rvmsg").textContent="";$("rv_ok").disabled=false;$("dRv").showModal()}
 $("rv_ok").onclick=async()=>{const c=document.querySelector('input[name="rvm"]:checked'),m=$("rvmsg");if(!c){m.textContent="Choisissez le motif de la révocation.";return}
- $("rv_ok").disabled=true;const {error}=await sb.from("sites").update({actif:false,motif_revocation:c.value,maj_par:me.id,maj_par_nom:nm()}).eq("id",RV.id);
+ const db=c.value==="doublon"?$("rv_dc").value.trim():null;if(c.value==="doublon"&&!rvCible(db)){m.textContent=db?"Le code doit être celui d'un autre équipement actif de l'inventaire.":"Indiquez le code AS-Tech de l'équipement conservé.";$("rv_dc").focus();return}
+ $("rv_ok").disabled=true;const {error}=await sb.from("sites").update({actif:false,motif_revocation:c.value,doublon_de:db,maj_par:me.id,maj_par_nom:nm()}).eq("id",RV.id);
  if(error){$("rv_ok").disabled=false;m.textContent="Révocation impossible : "+errMsg(error);return}
  $("dRv").close();if($("dFi").open)$("dFi").close();await load();if(!$("ad").classList.contains("hide"))loadRevoques()};
 async function retablir(s){if(!confirm(`Rétablir « ${s.nom} » ? Il redeviendra visible dans l'inventaire.`))return;
  const {error}=await sb.from("sites").update({actif:true,maj_par:me.id,maj_par_nom:nm()}).eq("id",s.id);if(error){alert("Rétablissement impossible : "+errMsg(error));return}
  if($("dFi").open)$("dFi").close();await load();loadRevoques()}
 function loadRevoques(){if(!staff())return;const l=sites.filter(s=>s.actif===false).sort((a,b)=>String(b.revoque_le||"").localeCompare(String(a.revoque_le||"")));
- $("vrows").innerHTML=l.map(s=>`<tr class="c" data-v="${s.id}"><td class="nw">${esc(s.code||"")}</td><td>${esc(s.nom)}</td><td>${esc(MREV[s.motif_revocation]||"—")}</td><td class="nw">${s.revoque_le?dDay(s.revoque_le):""}</td><td>${esc(s.revoque_par_nom||"")}</td></tr>`).join("")||'<tr><td colspan="5" class="empty">Aucun équipement révoqué.</td></tr>'}
+ $("vrows").innerHTML=l.map(s=>`<tr class="c" data-v="${s.id}"><td class="nw">${esc(s.code||"")}</td><td>${esc(s.nom)}</td><td>${esc(motifTxt(s)||"—")}</td><td class="nw">${s.revoque_le?dDay(s.revoque_le):""}</td><td>${esc(s.revoque_par_nom||"")}</td></tr>`).join("")||'<tr><td colspan="5" class="empty">Aucun équipement révoqué.</td></tr>'}
 $("vrows").onclick=e=>{const r=e.target.closest("tr[data-v]");if(r)openFi(+r.dataset.v)};
 
 // ===== EXPORT / IMPORT CSV =====
@@ -484,7 +491,7 @@ $("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Pr�
 
 // ===== REGISTRE DES MODIFICATIONS (à reporter dans AS-Tech) =====
 const ASTF=[["proprietaire","Gestion"],["code","Code"],["nom","Désignation"],["nom_court","Nom court"],["numero","Numéro(s)"],["adresse","Adresse"],["commune","Ville"],["ref_cadastrale","Référence cadastrale"],["genre","Genre"],["typologie","Usage / Typologie."],["parent","Parent"],["erp","ERP"],["latitude","Latitude"],["longitude","Longitude"]];
-const ASTL=Object.fromEntries(ASTF),SMFL={categorie_site:"Catégorie (SportMap)",secteur:"Secteur (SportMap)",code_postal:"Code postal (SportMap)",usage:"Usage (SportMap)",fonction_comptable:"Fonction comptable (SportMap)",sous_fonction:"Sous-fonction (SportMap)",notes:"Notes (SportMap)",actif:"Révocation",motif_revocation:"Motif de révocation",verifie_le:"Vérifié sur place le (SportMap)",gps_precision:"Précision GPS en m (SportMap)"};
+const ASTL=Object.fromEntries(ASTF),SMFL={categorie_site:"Catégorie (SportMap)",secteur:"Secteur (SportMap)",code_postal:"Code postal (SportMap)",usage:"Usage (SportMap)",fonction_comptable:"Fonction comptable (SportMap)",sous_fonction:"Sous-fonction (SportMap)",notes:"Notes (SportMap)",actif:"Révocation",motif_revocation:"Motif de révocation",doublon_de:"Doublon de (code AS-Tech)",verifie_le:"Vérifié sur place le (SportMap)",gps_precision:"Précision GPS en m (SportMap)"};
 const RACT={creation:"Création",modification:"Modification",suppression:"Suppression",revocation:"Révocation"};
 const champLab=k=>k?ASTL[k]||SMFL[k]||k:"—";
 function astVal(k,v){if(v==null||v==="")return "";if(k==="proprietaire")return v==="metropole"?"METROPOLE":"VILLE";if(k==="erp")return v===true||v==="true"?"1":"0";
@@ -493,7 +500,7 @@ let REG=[];
 async function regRef(){const {data}=await sb.from("sites_reference").select("date_reference").limit(1);$("rref").textContent=data&&data[0]?tlTime(data[0].date_reference):"— (exécuter migration_1_4_0_registre.sql)"}
 async function regLoad(){if(!staff())return;const m=$("rmsg");m.style.color="";m.textContent="Chargement…";const du=$("r_du").value,au=$("r_au").value;
  const mk=()=>{let q=sb.from("modifications").select("*").order("id");if(du)q=q.gte("created_at",new Date(du+"T00:00:00").toISOString());if(au){const d=new Date(au+"T00:00:00");d.setDate(d.getDate()+1);q=q.lt("created_at",d.toISOString())}
-  if($("r_nr").checked)q=q.is("reporte_le",null);if(!$("r_sql").checked)q=q.eq("source","appli");if($("r_as").checked)q=q.or(`champ.in.(${[...ASTF.map(x=>x[0]),"actif","motif_revocation"].join(",")}),action.eq.suppression`);return q};
+  if($("r_nr").checked)q=q.is("reporte_le",null);if(!$("r_sql").checked)q=q.eq("source","appli");if($("r_as").checked)q=q.or(`champ.in.(${[...ASTF.map(x=>x[0]),"actif","motif_revocation","doublon_de"].join(",")}),action.eq.suppression`);return q};
  let rows=[];for(let i=0;;i+=1000){const {data,error}=await mk().range(i,i+999);if(error){m.textContent=errMsg(error);REG=[];regRender();return}rows=rows.concat(data);if(data.length<1000)break}
  const q=norm($("r_q").value);REG=q?rows.filter(r=>norm(r.code+" "+r.designation).includes(q)):rows;m.textContent="";regRender()}
 function regRender(){const n=new Set(REG.map(r=>r.code)).size;$("r_n").textContent=REG.length?`${REG.length} modification(s) sur ${n} bien(s)${REG.length>1000?" – seules les 1 000 plus récentes sont affichées, les exports contiennent tout":""}.`:"Aucune modification pour ces critères.";
@@ -510,7 +517,7 @@ $("r_x2").onclick=()=>{if(!REG.length){$("rmsg").textContent="Rien à exporter :
   const s=sites.find(x=>x.id===last.site_id),act=act0!=="suppression"&&s&&s.actif===false?"revocation":act0,ch=[...new Set(l.map(r=>champLab(r.champ)).filter(c=>c!=="—"))].join(", ");
   const vals=act==="suppression"||!s?ASTF.map(([f])=>f==="code"?last.code:f==="nom"?last.designation:""):ASTF.map(([f])=>astVal(f,s[f]));
   const prov=[...new Set(l.flatMap(r=>[r.code,r.champ==="code"?r.ancienne_valeur:null,s&&s.code]).filter(isProv))].join(", ");
-  return [RACT[act],ch,...vals,s&&s.actif===false?MREV[s.motif_revocation]||"":"",prov,tlTime(last.created_at),[...new Set(l.map(r=>r.auteur))].join(", ")]}).sort((a,b)=>String(a[3]).localeCompare(String(b[3]),"fr",{numeric:true}));
+  return [RACT[act],ch,...vals,s&&s.actif===false?motifTxt(s):"",prov,tlTime(last.created_at),[...new Set(l.map(r=>r.auteur))].join(", ")]}).sort((a,b)=>String(a[3]).localeCompare(String(b[3]),"fr",{numeric:true}));
  csvDl(`modifications_pour_AS-Tech_${today()}.csv`,["Action","Champs modifiés",...ASTF.map(x=>x[1]),"Motif de révocation","Code provisoire","Dernière modification","Modifié par"],lines)};
 $("r_mk").onclick=async()=>{const ids=REG.filter(r=>!r.reporte_le).map(r=>r.id),m=$("rmsg");m.style.color="";if(!ids.length){m.textContent="Aucune modification à marquer : cliquez d'abord sur Afficher.";return}
  if(!confirm(`Marquer ces ${ids.length} modification(s) comme reportées dans AS-Tech ? Elles ne seront plus proposées dans la liste « pas encore reportées ».`))return;let n=0;

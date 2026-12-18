@@ -1,6 +1,6 @@
 <!--
   INVENTAIRE DES SITES – Suivi Interventions
-  VERSION DU PROJET : 1.14.0  (18/12/2026) – nouveau motif de révocation « doublon »
+  VERSION DU PROJET : 1.14.0  (18/12/2026) – motif de révocation « doublon », avec le code AS-Tech de l'équipement conservé
   1.13.0 (18/12/2026) – problèmes et suggestions (bouton ampoule), comme dans Stades 3M
   1.12.0 (17/12/2026) – nom court modifiable par tous sauf le superviseur ; similaires : nom court généré, placement sur la carte par défaut ; champs non modifiables grisés
   1.11.0 (17/12/2026) – créer jusqu'à 10 équipements similaires à partir d'une fiche
@@ -131,6 +131,7 @@
  <label class="ck"><input type="radio" name="rvm" value="non_sportif"> Équipement non sportif</label>
  <label class="ck"><input type="radio" name="rvm" value="supprime"> Équipement supprimé</label>
  <label class="ck"><input type="radio" name="rvm" value="doublon"> Doublon (équipement déjà présent dans l'inventaire)</label>
+ <div id="rv_db" class="hide"><label for="rv_dc">Code AS-Tech de l'équipement conservé</label><input id="rv_dc" inputmode="numeric" autocomplete="off" maxlength="20"><p class="meta" id="rv_dn"></p></div>
  <p class="msg" id="rvmsg"></p><div class="row xfoot"><button id="rv_ok" class="danger-f">Révoquer</button><button type="button" class="sec" data-close>Annuler</button></div></dialog>
 <dialog id="dS" style="width:min(900px,96vw)"><button type="button" class="sec ic xc" data-close title="Fermer" aria-label="Fermer">✕</button><h2 style="margin-top:0;padding-right:38px">Un problème ? Une suggestion ?</h2>
  <div class="sgtabs hide" id="sgtabs" role="tablist"><button type="button" class="sec on" id="sgt_n" role="tab" data-sgt="n">Déclaration</button><button type="button" class="sec hide" id="sgt_p" role="tab" data-sgt="p">Problèmes <span id="sgp"></span></button><button type="button" class="sec" id="sgt_l" role="tab" data-sgt="l">Suggestions reçues <span id="sgn"></span></button><button type="button" class="sec" id="sgt_v" role="tab" data-sgt="v">Traitées <span id="sgv"></span></button></div>
