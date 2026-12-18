@@ -1,5 +1,5 @@
 -- =====================================================================================
--- INVENTAIRE DES SITES – schéma complet 1.14.0 (18/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
+-- INVENTAIRE DES SITES – schéma complet 1.15.0 (18/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
 -- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
 -- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
 -- audit_log, fonction marquer_connexion, bucket privé « photos ».
@@ -77,7 +77,7 @@ create table public.sites (
   nom text not null,                     -- désignation
   nom_court text,                        -- nom court AS-Tech (modifiable par tous les profils sauf le superviseur)
   proprietaire text not null default 'ville' check (proprietaire in ('ville','metropole')),  -- gestion
-  categorie_site text not null default 'autre' check (categorie_site in ('gymnase','salle_sports','stade','multisports','peps','boulodrome','piscine','tennis_table','agres_fitness','autre')),
+  categorie_site text not null default 'autre' constraint sites_categorie_site_check check (categorie_site in ('gymnase','salle_sports','stade','multisports','basket','tennis','peps','boulodrome','piscine','tennis_table','agres_fitness','autre')),
   secteur text check (secteur in ('est','ouest')),
   numero text, adresse text, code_postal text, commune text,
   ref_cadastrale text, genre text,

@@ -1,6 +1,7 @@
 <!--
   INVENTAIRE DES SITES – Suivi Interventions
-  VERSION DU PROJET : 1.14.0  (18/12/2026) – motif de révocation « doublon », avec le code AS-Tech de l'équipement conservé
+  VERSION DU PROJET : 1.15.0  (18/12/2026) – catégories Basket et Tennis
+  1.14.0 (18/12/2026) – motif de révocation « doublon », avec le code AS-Tech de l'équipement conservé
   1.13.0 (18/12/2026) – problèmes et suggestions (bouton ampoule), comme dans Stades 3M
   1.12.0 (17/12/2026) – nom court modifiable par tous sauf le superviseur ; similaires : nom court généré, placement sur la carte par défaut ; champs non modifiables grisés
   1.11.0 (17/12/2026) – créer jusqu'à 10 équipements similaires à partir d'une fiche
@@ -35,10 +36,10 @@
 <script src="lib/supabase.min.js"></script>
 <script src="lib/leaflet/leaflet.js"></script>
 <link rel="stylesheet" href="lib/leaflet/leaflet.css">
-<link rel="stylesheet" href="style.css?v=1.14.0"></head><body>
+<link rel="stylesheet" href="style.css?v=1.15.0"></head><body>
 <div id="envb" class="hide" style="position:sticky;top:0;z-index:2000;background:#f9ab00;color:#202124;text-align:center;font:700 14px Segoe UI,system-ui,sans-serif;padding:6px">ENVIRONNEMENT DE TEST – données fictives</div>
 <div id="boot" style="font:14px Segoe UI,system-ui,sans-serif;margin:16px;padding:14px 16px;border:2px solid #d93025;background:#fce8e6;border-radius:6px"><b>L'application n'a pas pu démarrer.</b><br>Vérifiez que les fichiers <b>app.js</b>, <b>style.css</b>, <b>config.js</b> et le dossier <b>lib</b> (supabase.min.js, leaflet/) sont bien publiés à côté de index.html, puis actualisez avec Ctrl+F5 (ou ouvrez le site dans une fenêtre de navigation privée). Si le message persiste, ouvrez la console du navigateur (touche F12) pour lire l'erreur.</div>
-<header><h1><img src="logo.svg" alt="" class="logo">Inventaire des sites <small id="vers">v1.14.0</small></h1><div id="hd" class="hide">
+<header><h1><img src="logo.svg" alt="" class="logo">Inventaire des sites <small id="vers">v1.15.0</small></h1><div id="hd" class="hide">
  <span id="who"></span>
  <button id="adm" class="hide" title="Paramètres" aria-label="Paramètres"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></button><button id="sug" class="hide" title="Signaler un problème ou faire une suggestion" aria-label="Signaler un problème ou faire une suggestion"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg></button><button id="hlp" title="Notice d'utilisation" aria-label="Notice d'utilisation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg></button><button id="out" title="Se déconnecter" aria-label="Se déconnecter"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></button></div></header>
 
@@ -80,7 +81,7 @@
 <p class="meta" id="r_n"></p><div class="table"><table><thead><tr><th>Date</th><th>Code</th><th>Désignation</th><th>Action</th><th>Champ</th><th>Ancienne valeur</th><th>Nouvelle valeur</th><th>Par</th><th>Reporté</th></tr></thead><tbody id="rrows"></tbody></table></div><p class="msg" id="rmsg"></p></details>
 <details class="panel adm-only" open><summary>Demandes de compte</summary><div class="table"><table><thead><tr><th>Nom</th><th>Service / fonction</th><th>E-mail</th><th>Compte</th><th>Rôle à attribuer</th><th>Décision</th></tr></thead><tbody id="drows"></tbody></table></div><p class="msg" id="cmsg"></p></details>
 <details class="panel adm-only" open><summary>Utilisateurs</summary><div class="table"><table><thead><tr><th>Nom</th><th>Service / fonction</th><th>E-mail</th><th>Rôle</th><th>Dernière connexion</th><th>Compte</th></tr></thead><tbody id="urows"></tbody></table></div></details>
-<details class="panel"><summary>Import des sites (CSV)</summary><p class="meta" style="margin-top:10px">Fichier CSV séparé par « ; » (format Excel français) avec la ligne d'en-tête du modèle <b>sites_modele.csv</b>. Une ligne dont le <b>code</b> existe déjà met à jour le site ; les cellules vides ne remplacent pas une valeur existante. Valeurs attendues : gestion <i>ville</i> ou <i>metropole</i> (colonne <i>gestion</i> ou <i>proprietaire</i>), ERP <i>vrai/faux</i> ou <i>1/0</i> ; catégorie <i>gymnase, salle_sports, stade, peps, boulodrome, autre</i> ; secteur <i>est</i>, <i>ouest</i> ou vide.</p>
+<details class="panel"><summary>Import des sites (CSV)</summary><p class="meta" style="margin-top:10px">Fichier CSV séparé par « ; » (format Excel français) avec la ligne d'en-tête du modèle <b>sites_modele.csv</b>. Une ligne dont le <b>code</b> existe déjà met à jour le site ; les cellules vides ne remplacent pas une valeur existante. Valeurs attendues : gestion <i>ville</i> ou <i>metropole</i> (colonne <i>gestion</i> ou <i>proprietaire</i>), ERP <i>vrai/faux</i> ou <i>1/0</i> ; catégorie <i>gymnase, salle_sports, stade, multisports, basket, tennis, peps, boulodrome, piscine, tennis_table, agres_fitness, autre</i> ; secteur <i>est</i>, <i>ouest</i> ou vide.</p>
  <div class="row" style="align-items:end"><div><label for="imf">Fichier</label><input type="file" id="imf" accept=".csv,text/csv"></div><button class="sec" id="imgeo" style="flex:0 0 auto" title="Calcule des coordonnées à partir de l'adresse pour les sites qui n'en ont pas (Base Adresse Nationale)">Géocoder les sites sans coordonnées</button></div><p class="msg" id="immsg"></p></details>
 <details class="panel adm-only" id="pdet"><summary>Photos</summary><div style="margin:10px 0"><label for="phko">Poids maximal d'une photo (Ko)</label><input type="number" id="phko" min="50" max="2048" step="10" style="max-width:160px"> <span class="meta" id="phinfo2"></span>
 <p class="meta">Les photos sont compressées automatiquement au moment de l'envoi pour ne pas dépasser cette limite (1 Ko = 1 024 octets ; valeur initiale : 400 Ko). 10 photos maximum par site ; l'une d'elles est la photo d'illustration. La limite s'applique aux nouvelles photos.</p>
@@ -144,7 +145,7 @@
  <label for="se_ti">Titre (obligatoire)</label><input id="se_ti" maxlength="200"><label for="se_tx">Détail</label><textarea id="se_tx" rows="4"></textarea><p class="msg" id="se_m"></p>
  <div class="row"><button type="button" id="se_ok">Enregistrer</button><button type="button" class="sec" data-close>Annuler</button></div></dialog>
 <dialog id="dPw"><h2 style="margin-top:0">Choisissez votre mot de passe</h2><label for="np1">Mot de passe (12 caractères minimum)</label><input id="np1" type="password" autocomplete="new-password"><p class="msg" id="pmsg"></p><button id="pwok">Enregistrer le mot de passe</button></dialog>
-<footer id="ver" aria-hidden="true">Version 1.14.0 – 18/12/2026</footer>
+<footer id="ver" aria-hidden="true">Version 1.15.0 – 18/12/2026</footer>
 <datalist id="dlCom"></datalist><datalist id="dlPar"></datalist>
-<script src="config.js?v=1.14.0"></script>
-<script src="app.js?v=1.14.0"></script></body></html>
+<script src="config.js?v=1.15.0"></script>
+<script src="app.js?v=1.15.0"></script></body></html>

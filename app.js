@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.14.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.15.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -11,8 +11,8 @@ const ROLES = {admin:"Admin",responsable_service:"Responsable de service techniq
 const NOTICE = {admin:"notices/notice_administrateur.html",responsable_service:"notices/notice_administrateur.html",referent_technique:"notices/notice_referent_technique.html"};
 const ED=["admin","responsable_service","referent_technique"], STAFF=["admin","responsable_service"];
 const SPROP={ville:"Ville",metropole:"Métropole"}, SSEC={est:"Est",ouest:"Ouest"};
-const SCAT={gymnase:"Gymnase",salle_sports:"Salle de sports",stade:"Stade",multisports:"Multisports / City-stade",peps:"PEPS",boulodrome:"Boulodrome",piscine:"Piscine",tennis_table:"Tennis de table",agres_fitness:"Agrès",autre:"Autre"};
-const CCOL={gymnase:"#1a73e8",salle_sports:"#9334e6",stade:"#188038",multisports:"#d93025",peps:"#e8710a",boulodrome:"#f9ab00",piscine:"#12b5cb",tennis_table:"#795548",agres_fitness:"#d01884",autre:"#5f6368"}; // palette Google
+const SCAT={gymnase:"Gymnase",salle_sports:"Salle de sports",stade:"Stade",multisports:"Multisports / City-stade",basket:"Basket",tennis:"Tennis",peps:"PEPS",boulodrome:"Boulodrome",piscine:"Piscine",tennis_table:"Tennis de table",agres_fitness:"Agrès",autre:"Autre"};
+const CCOL={gymnase:"#1a73e8",salle_sports:"#9334e6",stade:"#188038",multisports:"#d93025",basket:"#b06000",tennis:"#9e9d24",peps:"#e8710a",boulodrome:"#f9ab00",piscine:"#12b5cb",tennis_table:"#795548",agres_fitness:"#d01884",autre:"#5f6368"}; // palette Google
 const CENTRE=(window.SI_CARTE&&window.SI_CARTE.centre)||[43.6108,3.8767],ZOOM=(window.SI_CARTE&&window.SI_CARTE.zoom)||12; // Montpellier
 let TYPO=[]; // typologies : [{code, designation, ordre}] (table typologies)
 const tlab=c=>{const t=TYPO.find(x=>x.code===c);return t?t.designation:c?c+" (hors liste)":""};
@@ -433,7 +433,7 @@ function parseCSV(txt){txt=txt.replace(/^﻿/,"");const l0=txt.split(/\r?\n/)[0]
  for(let i=0;i<txt.length;i++){const c=txt[i];if(qt){if(c==='"'){if(txt[i+1]==='"'){cur+='"';i++}else qt=false}else cur+=c}else if(c==='"')qt=true;else if(c===sep){row.push(cur);cur=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&txt[i+1]==="\n")i++;row.push(cur);rows.push(row);row=[];cur=""}else cur+=c}
  if(cur||row.length){row.push(cur);rows.push(row)}const head=(rows.shift()||[]).map(h=>norm(h));
  return rows.filter(r=>r.some(v=>v.trim())).map(r=>Object.fromEntries(head.map((h,i)=>[h,(r[i]??"").trim()])))}
-const CATN={gymnase:"gymnase","salle de sports":"salle_sports","salle de sport":"salle_sports",salle_sports:"salle_sports",stade:"stade",stades:"stade",peps:"peps",boulodrome:"boulodrome",piscine:"piscine",piscines:"piscine","tennis de table":"tennis_table",tennis_table:"tennis_table","agres fitness":"agres_fitness",agres:"agres_fitness",agres_fitness:"agres_fitness",multisports:"multisports","multisports / city-stade":"multisports","city-stade":"multisports","city stade":"multisports",autre:"autre",autres:"autre"};
+const CATN={gymnase:"gymnase","salle de sports":"salle_sports","salle de sport":"salle_sports",salle_sports:"salle_sports",stade:"stade",stades:"stade",peps:"peps",boulodrome:"boulodrome",piscine:"piscine",piscines:"piscine","tennis de table":"tennis_table",tennis_table:"tennis_table","agres fitness":"agres_fitness",agres:"agres_fitness",agres_fitness:"agres_fitness",basket:"basket","basket-ball":"basket",basketball:"basket",tennis:"tennis",multisports:"multisports","multisports / city-stade":"multisports","city-stade":"multisports","city stade":"multisports",autre:"autre",autres:"autre"};
 $("imf").onchange=async e=>{const f=e.target.files[0],m=$("immsg");e.target.value="";if(!f)return;m.style.color="";
  const rows=parseCSV(await f.text());let ins=0,upd=0;const bad=[];
  for(let i=0;i<rows.length;i++){const r=rows[i];m.textContent=`Ligne ${i+1}/${rows.length}…`;const p={};
@@ -483,7 +483,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.14.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.15.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   {const r=await allRows("suggestions");if(!r.error)o.suggestions=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);

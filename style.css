@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – feuille de style – version 1.14.0 (structure reprise de Stades 3M ; charte inspirée des couleurs de Google Maps) */
+/* INVENTAIRE DES SITES – feuille de style – version 1.15.0 (structure reprise de Stades 3M ; charte inspirée des couleurs de Google Maps) */
 :root{--bg:#f8f9fa;--ink:#202124;--mute:#5f6368;--line:#dadce0;--accent:#1a73e8;--accent2:#1967d2;--warn:#b06000;--amber:#f9ab00;--bad:#d93025;--ok:#188038;--soft:#e8f0fe;--red:#ea4335;--sh:0 1px 2px rgba(60,64,67,.3),0 1px 3px 1px rgba(60,64,67,.15);font-family:Roboto,"Segoe UI",Arial,system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:15px}
 header{background:#fff;color:var(--ink);box-shadow:var(--sh);position:relative;z-index:1000;padding:10px 20px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}

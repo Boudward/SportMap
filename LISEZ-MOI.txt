@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.14.0 (18/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.15.0 (18/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -30,9 +30,10 @@ Hors application :
   sql/migration_1_12_0_nom_court_tous.sql  nom court modifiable par tous les profils sauf le superviseur (parent : admin seul).
   sql/migration_1_13_0_suggestions.sql  problèmes et suggestions (bouton ampoule).
   sql/migration_1_14_0_revocation_doublon.sql  motif de révocation « doublon » et code de l'équipement conservé.
+  sql/migration_1_15_0_basket_tennis.sql  catégories Basket et Tennis, reclassement des équipements concernés.
   sql/corrections/                     corrections ponctuelles (annulation d'une saisie, suppression d'un bien créé par erreur).
   sql/archives/                        anciens imports, à ne plus exécuter.
-  sql/schema_complet_1_14_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
+  sql/schema_complet_1_15_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
                                  profiles, demandes_compte, parametres, sites, photos, photos_supprimees, audit_log,
                                  droits (RLS) par rôle, bucket privé « photos ».
                                  Fin du fichier : requête pour désigner le premier administrateur.
@@ -49,7 +50,7 @@ Rôles :
 Le contrôle est fait par la base (RLS et déclencheurs), pas seulement par l'interface.
 
 Mise en service :
-  1. Supabase : exécuter sql/schema_complet_1_14_0.sql (base vierge) ;
+  1. Supabase : exécuter sql/schema_complet_1_15_0.sql (base vierge) ;
      Authentication > URL Configuration : Site URL = https://boudward.github.io/SportMap/ (et l'ajouter aux Redirect URLs).
   2. Compléter config.js (Project URL + clé anon).
   3. GitHub : Settings > Pages > Deploy from a branch > main / (root).
@@ -116,3 +117,5 @@ Version 1.13.0 (18/12/2026) : bouton ampoule « Un problème ? Une suggestion ? 
   tant qu'un problème n'est pas traité), les classe par priorité, les modifie, les marque traités ou les supprime.
 Version 1.14.0 (18/12/2026) : nouveau motif de révocation « doublon », avec le code AS-Tech de l'équipement conservé (champ
   doublon_de, contrôlé par la base : un autre équipement actif) ; repris dans la fiche, les équipements révoqués et le registre.
+Version 1.15.0 (18/12/2026) : catégories Basket et Tennis ; la migration reclasse les équipements « Autre » ou « Stade » dont la
+  désignation contient BASKET (hors city-stades) ou TENNIS (hors tennis de table).
