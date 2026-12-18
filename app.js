@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.12.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.13.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -55,6 +55,30 @@ $("pwok").onclick=async()=>{if($("np1").value.length<12){$("pmsg").textContent="
  if(error){$("pmsg").textContent="Enregistrement impossible : "+errMsg(error);return}
  $("dPw").close();history.replaceState(null,"",location.pathname)};
 sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"&&me)location.reload()});
+// ---------- Problèmes et suggestions (bouton ampoule) : tout utilisateur actif envoie, l'admin consulte, classe et traite ----------
+$("sug").onclick=()=>{$("sugt").value="Amélioration";$("sugti").value="";$("sugtx").value="";$("sugm").textContent="";$("sugb").disabled=false;const adm=me.role==="admin";$("sgtabs").classList.toggle("hide",!adm);$("sgt_p").classList.toggle("hide",!(adm&&SGN>0));sgTab(adm&&SGN>0?"p":"n");$("dS").showModal()};
+let SGN=0,SGM="n",SG=[],SE=null;const isPb=x=>x.type==="Problème rencontré";
+function setSgn(n){SGN=n;const b=$("sug"),t=n>0?`${n} problème${n>1?"s":""} signalé${n>1?"s":""} non traité${n>1?"s":""} – Problèmes et suggestions`:"Signaler un problème ou faire une suggestion";b.classList.toggle("alert",n>0);b.title=t;b.setAttribute("aria-label",t);$("sgt_p").classList.toggle("hide",!(n>0&&me&&me.role==="admin"))}
+function sgCount(d){setSgn(d.filter(x=>isPb(x)&&!x.traitee).length);$("sgn").textContent=`(${d.filter(x=>!x.traitee&&!isPb(x)).length})`;$("sgv").textContent=`(${d.filter(x=>x.traitee).length})`;$("sgp").textContent=`(${SGN})`}
+function sgTab(k){SGM=["p","l","v"].includes(k)?k:"n";["n","p","l","v"].forEach(t=>{const b=$("sgt_"+t);b.classList.toggle("on",t===SGM);b.setAttribute("aria-selected",t===SGM)});$("sg_new").classList.toggle("hide",SGM!=="n");$("sg_list").classList.toggle("hide",SGM==="n");if(SGM!=="n")renderSug()}
+$("sgtabs").onclick=e=>{const b=e.target.closest("[data-sgt]");if(b)sgTab(b.dataset.sgt)};
+async function sugAlert(){if(!me||me.role!=="admin")return;const {data,error}=await sb.from("suggestions").select("type,traitee");if(!error)sgCount(data||[])}
+$("sugb").onclick=async()=>{const ti=$("sugti").value.trim();$("sugm").style.color="";if(!ti){$("sugm").textContent="Le titre est obligatoire.";return}
+ $("sugb").disabled=true;const {error}=await sb.from("suggestions").insert({auteur_id:me.id,auteur_nom:nm(),role:me.role,type:$("sugt").value,titre:ti,texte:$("sugtx").value.trim()||null});$("sugb").disabled=false;
+ if(error){$("sugm").textContent="Envoi impossible : "+errMsg(error);return}
+ $("sugti").value="";$("sugtx").value="";$("sugt").value="Amélioration";$("sugm").style.color="var(--ok)";$("sugm").textContent="Merci, votre message a été transmis à l'administrateur. Vous pouvez en saisir un autre.";$("sugti").focus();sugAlert()};
+["sugti","sugtx","sugt"].forEach(i=>$(i).addEventListener("input",()=>{$("sugm").textContent=""}));
+async function renderSug(){const {data,error}=await sb.from("suggestions").select("*").order("created_at",{ascending:false});if(error){$("sug_l").innerHTML=`<p class="msg">${esc(errMsg(error))}</p>`;return}SG=data||[];sgCount(SG);
+ if(SGM==="p"&&!SGN){SGM="l";["n","p","l","v"].forEach(t=>$("sgt_"+t).classList.toggle("on",t===SGM))}
+ const VUE=SG.filter(x=>SGM==="v"?x.traitee:SGM==="p"?(isPb(x)&&!x.traitee):(!x.traitee&&!isPb(x))),SPR={haute:"Haute",normale:"Normale",basse:"Basse"};
+ const rowS=x=>`<div class="sgi">${isPb(x)&&!x.traitee?'<span class="tag s-att">À traiter</span> ':""}<b>${esc(x.type)}</b> – ${esc(x.titre)}<div class="sga"><select data-sp="${x.id}" aria-label="Priorité">${Object.entries(SPR).reverse().map(([k,l])=>`<option value="${k}"${(x.priorite||"normale")===k?" selected":""}>${l}</option>`).join("")}</select><label class="ck"><input type="checkbox" data-sv="${x.id}"${x.traitee?" checked":""}> Traité</label><button type="button" class="sec ic" data-se="${x.id}" title="Modifier" aria-label="Modifier">✎</button><button type="button" class="sec ic" data-sd="${x.id}" title="Supprimer" aria-label="Supprimer">${TRASH}</button></div><small class="meta">${esc(x.auteur_nom||"")} · ${esc(ROLES[x.role]||x.role||"")} · ${tlTime(x.created_at)}</small>${x.texte?`<div class="sgt">${esc(x.texte)}</div>`:""}</div>`;
+ $("sug_l").innerHTML=["haute","normale","basse"].map(p=>{const L=VUE.filter(x=>(x.priorite||"normale")===p);return L.length?`<h4 class="sgp sgp-${p}">Priorité ${SPR[p].toLowerCase()} (${L.length})</h4>`+L.map(rowS).join(""):""}).join("")||`<p class="empty">${SGM==="v"?"Rien de traité pour l'instant.":SGM==="p"?"Aucun problème en cours.":"Aucune suggestion à traiter."}</p>`}
+$("se_ok").onclick=async()=>{if(!$("se_ti").value.trim()){$("se_m").textContent="Le titre est obligatoire.";return}
+ const {error}=await sb.from("suggestions").update({type:$("se_t").value,titre:$("se_ti").value.trim(),texte:$("se_tx").value.trim()||null}).eq("id",SE);if(error){$("se_m").textContent=errMsg(error);return}$("dSE").close();renderSug()};
+$("sug_l").onclick=async e=>{const b=e.target.closest("[data-se],[data-sd]");if(!b)return;
+ if(b.dataset.sd){if(!confirm("Supprimer ce message ?"))return;await sb.from("suggestions").delete().eq("id",b.dataset.sd);renderSug();return}
+ const x=SG.find(s=>String(s.id)===b.dataset.se);if(!x)return;SE=x.id;$("se_t").value=x.type;$("se_ti").value=x.titre||"";$("se_tx").value=x.texte||"";$("se_m").textContent="";$("dSE").showModal()};
+$("sug_l").onchange=async e=>{const c=e.target;let error;if(c.dataset.sp!==undefined)({error}=await sb.from("suggestions").update({priorite:c.value}).eq("id",c.dataset.sp));else if(c.dataset.sv!==undefined)({error}=await sb.from("suggestions").update({traitee:c.checked}).eq("id",c.dataset.sv));else return;if(error)alert(errMsg(error));renderSug()};
 $("hlp").onclick=()=>window.open(NOTICE[me&&me.role]||"notices/notice_consultation.html","_blank","noopener,noreferrer");
 
 const ERRS={sites_gps_coherent:"Latitude et longitude doivent être renseignées ensemble.",sites_comptable_seul:"Votre profil ne peut modifier que le nom court.",sites_code_reserve:"Le code ne peut pas être modifié.",sites_cadastre_reserve:"La référence cadastrale ne peut pas être modifiée.",sites_parent_admin:"Seul l'admin peut modifier le parent.",sites_revocation_motif:"Choisissez le motif de la révocation.",sites_retablir_reserve:"Seuls l'admin et le responsable de service peuvent rétablir un équipement.",sites_code_obligatoire:"Le code ne peut pas être vidé."};
@@ -139,6 +163,7 @@ async function start(){
  $("who").textContent=`${me.prenom||""} ${me.nom||""} · ${ROLES[me.role]||me.role}`;
  $("adm").classList.toggle("hide",!staff());document.body.classList.toggle("nadm",me.role!=="admin");
  if(!me.actif){$("pending").classList.remove("hide");return}sb.rpc("marquer_connexion").then(()=>{},()=>{});
+ $("sug").classList.remove("hide");sugAlert();
  $("tabs").classList.remove("hide");$("flt").classList.remove("hide");$("new").classList.toggle("hide",!canEd());
  await phInit();await load();
  const h=location.hash.match(/^#site-(\d+)$/);if(h)openFi(+h[1]);
@@ -451,8 +476,9 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.12.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.13.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
+  {const r=await allRows("suggestions");if(!r.error)o.suggestions=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};
 
