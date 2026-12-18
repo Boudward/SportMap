@@ -189,8 +189,8 @@ function fillFilters(){const keep=["f_p","f_c"].map(i=>$(i).value);
  ["f_p","f_c"].forEach((i,n)=>$(i).value=keep[n])}
 ["f_q","f_p","f_c","f_v","f_e","f_t"].forEach(i=>$(i).addEventListener("input",render));
 function filtered(){const q=norm($("f_q").value),ty=$("f_t").value,e=$("f_e").value,p=$("f_p").value,c=$("f_c").value,v=$("f_v").value;
- let r=sites.filter(s=>s.actif!==false).filter(s=>(!p||(p==="-"?!s.proprietaire:s.proprietaire===p))&&(!ty||(ty==="-"?!s.typologie:s.typologie===ty))&&(!c||s.categorie_site===c)
-  &&(!v||(v==="oui"?!!s.verifie_le:v==="non"?!s.verifie_le:v==="prov"?isProv(s.code):!hasGeo(s)))
+ let r=sites.filter(s=>v==="rev"?s.actif===false:s.actif!==false).filter(s=>(!p||(p==="-"?!s.proprietaire:s.proprietaire===p))&&(!ty||(ty==="-"?!s.typologie:s.typologie===ty))&&(!c||s.categorie_site===c)
+  &&(!v||v==="rev"||(v==="oui"?!!s.verifie_le:v==="non"?!s.verifie_le:v==="prov"?isProv(s.code):!hasGeo(s)))
   &&(!e||(e==="oui")===!!s.erp)
   &&(!q||norm([s.nom,s.nom_court,s.code,s.numero,s.adresse,s.commune,s.ref_cadastrale,s.typologie,tlab(s.typologie),SCAT[s.categorie_site]].join(" ")).includes(q)));
  r.forEach(s=>s._d=POS&&hasGeo(s)?km(POS,[+s.latitude,+s.longitude]):Infinity);
@@ -205,7 +205,7 @@ function render(){if(!me)return;const LS=filtered();
   <td class="nw" data-k="code">${esc(s.code||"")}${isProv(s.code)?' <span class="tag s-att" title="Code provisoire, en attente du code AS-Tech">provisoire</span>':""}</td><td data-k="nom"><span class="dot" style="background:${colOf(s)}"></span><b>${esc(s.nom)}</b></td>
   <td data-k="prop">${esc(SPROP[s.proprietaire]||"")}</td><td data-k="cat">${esc(SCAT[s.categorie_site]||"")}</td><td data-k="sec">${esc(SSEC[s.secteur]||"")}</td><td data-k="com">${esc(s.commune||"")}</td><td data-k="erp">${s.erp?"ERP":""}</td>
   <td class="nw" data-k="gps">${hasGeo(s)?`<span class="on">✓</span>${s.gps_precision?` ±${s.gps_precision} m`:""}`:'<span class="off">À relever</span>'}</td>
-  <td class="nw" data-k="verif">${s.verifie_le?dDay(s.verifie_le):'<span class="s-att">À vérifier</span>'}</td><td data-k="ph">${NPH[s.id]||""}</td>
+  <td class="nw" data-k="verif">${s.actif===false?`<span class="s-att">Révoqué</span>${s.motif_revocation?" – "+esc(motifTxt(s)):""}`:s.verifie_le?dDay(s.verifie_le):'<span class="s-att">À vérifier</span>'}</td><td data-k="ph">${NPH[s.id]||""}</td>
   ${POS?`<td class="nw" data-k="dist">${isFinite(s._d)?s._d.toFixed(1).replace(".",",")+" km":""}</td>`:""}</tr>`).join("");
  $("lempty").classList.toggle("hide",!!LS.length);
  $("lv").classList.toggle("hide",tab!=="l"||!$("ad").classList.contains("hide"));$("mv").classList.toggle("hide",tab!=="m"||!$("ad").classList.contains("hide"));
