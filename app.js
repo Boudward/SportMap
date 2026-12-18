@@ -271,7 +271,7 @@ function openFi(id){const s=sites.find(x=>x.id===id);if(!s)return;CUR=s;history.
 $("dFi").addEventListener("close",()=>{CUR=null;history.replaceState(null,"",location.pathname+location.search)});
 
 // ===== CRÉATION / MODIFICATION (relevé GPS du smartphone, photos) =====
-let ED_S=null,ED_ONSITE=false,ED_NPH=0,GPSW=null,GPST=null,GPST2=null,MAPE=null,MKE=null,ED_ACC=null;
+let ED_S=null,ED_ONSITE=false,ED_NPH=0,GPSW=null,GPST=null,GPST2=null,MAPE=null,MKE=null,ED_ACC=null,MAPEO=null;
 $("ed_p").innerHTML=opts(SPROP,"—");$("ed_c").innerHTML=opts(SCAT,"—");$("ed_s").innerHTML=opts(SSEC,"—");
 const ED_F={ed_n:"nom",ed_nc:"nom_court",ed_pa:"parent",ed_cd:"code",ed_p:"proprietaire",ed_c:"categorie_site",ed_s:"secteur",ed_a:"adresse",ed_v:"commune",ed_nu:"numero",ed_rc:"ref_cadastrale",ed_ty:"typologie",ed_no:"notes",ed_la:"latitude",ed_lo:"longitude"}; // code postal, parent, genre, usage, imputation comptable : en base mais non affichés
 function openEd(s,onSite,pre){ED_S=s;ED_ONSITE=!!onSite;ED_NPH=s?(NPH[s.id]||0):0;ED_ACC=s?s.gps_precision:null;$("fEd").reset();$("edmsg").textContent="";$("ed_ok").disabled=false;
@@ -287,10 +287,14 @@ function openEd(s,onSite,pre){ED_S=s;ED_ONSITE=!!onSite;ED_NPH=s?(NPH[s.id]||0):
  if(!s&&pre){if(pre.cat)$("ed_c").value=pre.cat;if(pre.pos){setLL(pre.pos[0],pre.pos[1],pre.acc);$("ed_gm").innerHTML=pre.at?"Position du point choisi sur la carte : ajustez-la si besoin.":`Position de votre appareil reprise${pre.acc?` (précision ±${Math.round(pre.acc)} m)`:""} : ajustez-la si besoin.`}}
  if(onSite)gpsStart()}
 function mapEInit(){if(!LOK()){$("mapE").innerHTML='<div class="nomap">Carte indisponible (bibliothèque Leaflet absente).</div>';return}
- if(!MAPE){MAPE=L.map("mapE").setView(CENTRE,ZOOM);fonds(MAPE);MAPE.on("click",e=>setLL(e.latlng.lat,e.latlng.lng,null))}setTimeout(()=>MAPE.invalidateSize(),60)}
+ if(!MAPE){MAPE=L.map("mapE").setView(CENTRE,ZOOM);fonds(MAPE);MAPE.on("click",e=>setLL(e.latlng.lat,e.latlng.lng,null));MAPEO=L.layerGroup().addTo(MAPE);MAPE.on("zoomend",edAutres)}edAutres();setTimeout(()=>MAPE.invalidateSize(),60)}
+// Autres équipements affichés sur la carte de la fiche (repère selon leur état) : toucher l'un d'eux place l'équipement au même endroit
+function edAutres(){if(!MAPEO)return;MAPEO.clearLayers();const z=MAPE.getZoom(),id=ED_S&&ED_S.id;
+ sites.filter(s=>s.actif!==false&&hasGeo(s)&&s.id!==id).forEach(s=>{const e=etat(s),c=colOf(s),ll=[+s.latitude,+s.longitude];
+  L.marker(ll,{icon:e==="ok"?pinIcon(c):e==="modif"?warnIcon(c,z):qIcon(c,z),keyboard:false,opacity:.85}).bindTooltip(esc(s.nom),{direction:"top",offset:[0,-24]}).on("click",()=>setLL(ll[0],ll[1],null)).addTo(MAPEO)})}
 function edLL(){const la=parseFloat(String($("ed_la").value).replace(",",".")),lo=parseFloat(String($("ed_lo").value).replace(",","."));return isNaN(la)||isNaN(lo)?null:[la,lo]}
 function edMk(){if(!MAPE)return;const ll=edLL();if(!ll){if(MKE){MAPE.removeLayer(MKE);MKE=null}MAPE.setView(CENTRE,ZOOM);return}
- if(!MKE){MKE=L.marker(ll,{draggable:true,icon:pinIcon("#ea4335",true)}).addTo(MAPE);MKE.on("dragend",e=>{const p=e.target.getLatLng();setLL(p.lat,p.lng,null,true)})}else MKE.setLatLng(ll);MAPE.setView(ll,Math.max(MAPE.getZoom(),17))}
+ if(!MKE){MKE=L.marker(ll,{draggable:true,zIndexOffset:1000,icon:pinIcon("#ea4335",true)}).addTo(MAPE);MKE.on("dragend",e=>{const p=e.target.getLatLng();setLL(p.lat,p.lng,null,true)})}else MKE.setLatLng(ll);MAPE.setView(ll,Math.max(MAPE.getZoom(),17))}
 function setLL(la,lo,acc,keepView){$("ed_la").value=la.toFixed(6);$("ed_lo").value=lo.toFixed(6);ED_ACC=acc==null?null:Math.round(acc);if(!keepView)edMk()}
 $("ed_la").oninput=$("ed_lo").oninput=()=>{ED_ACC=null;edMk()};
 // Relevé GPS : une fenêtre d'attente s'ouvre ; le téléphone est écouté au moins GPSMIN ms (au plus GPSMAX ms sans réponse),
