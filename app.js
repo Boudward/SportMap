@@ -214,7 +214,7 @@ $("lhr").onclick=e=>{const b=e.target.closest("[data-s]");if(!b)return;const k=b
 $("lrows").onclick=e=>{const r=e.target.closest("tr[data-id]");if(r)openFi(+r.dataset.id)};
 function setTab(t){tab=t;$("ad").classList.add("hide");$("flt").classList.remove("hide");$("tabl").classList.toggle("on",t==="l");$("tabm").classList.toggle("on",t==="m");render();if(t==="m"&&MAP)setTimeout(()=>MAP.invalidateSize(),50)}
 $("tabl").onclick=()=>setTab("l");$("tabm").onclick=()=>setTab("m");
-$("leg").innerHTML=Object.entries(SCAT).map(([k,v])=>`<span><span class="dot" style="background:${CCOL[k]}"></span>${v}</span>`).join("")+`<span><b style="font-size:16px;line-height:1">?</b>&nbsp;à vérifier</span><span><b style="font-size:16px;line-height:1">!</b>&nbsp;créé ou déplacé, à vérifier</span>`;
+function legende(){$("leg").innerHTML=Object.entries(SCAT).map(([k,v])=>`<span><span class="dot" style="background:${CCOL[k]}"></span>${v}</span>`).join("")+(AFF==="etat"?`<span><b style="font-size:16px;line-height:1">?</b>&nbsp;à vérifier</span><span><b style="font-size:16px;line-height:1">!</b>&nbsp;créé ou déplacé, à vérifier</span>`:"")}
 // carte : Leaflet (lib/leaflet), fonds OpenStreetMap et photo aérienne IGN
 let MAP=null,MLAY=null,MEMK=null,FIT=false;
 const LOK=()=>typeof L!=="undefined"&&L.map;
@@ -241,10 +241,25 @@ function fonds(m){const o={maxZoom:20,maxNativeZoom:19};
 // écartés en éventail autour de leur position réelle (en spirale au-delà de 8), reliés à elle par un trait fin ;
 // chacun reste visible et cliquable. Les équipements simplement voisins se séparent d'eux-mêmes en zoomant.
 const SAME=3,MAXDEP=100;let MPTS=[]; // MAXDEP : un repère n'est jamais affiché à plus de 100 m de sa position réelle
-function siteMarker(s,ll){const e=etat(s),z=MAP&&MAP.getZoom();return L.marker(ll,{icon:e==="ok"?pinIcon(colOf(s)):e==="modif"?warnIcon(colOf(s),z):qIcon(colOf(s),z),title:s.nom+(e==="ok"?"":e==="modif"?" (créé ou déplacé, à vérifier)":" (à vérifier)")}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`)}
+function siteMarker(s,ll){const e=etat(s),z=MAP&&MAP.getZoom();return L.marker(ll,{icon:e==="ok"||AFF!=="etat"?pinIcon(colOf(s)):e==="modif"?warnIcon(colOf(s),z):qIcon(colOf(s),z),title:s.nom+(e==="ok"?"":e==="modif"?" (créé ou déplacé, à vérifier)":" (à vérifier)")}).bindPopup(`<b>${esc(s.nom)}</b><br>${esc([SCAT[s.categorie_site],s.commune].filter(Boolean).join(" · "))}<br><button type="button" data-fi="${s.id}" style="margin-top:6px">Ouvrir la fiche</button>`)}
 function fan(n){if(n<=8){const R=Math.max(24,n*6);return [...Array(n)].map((_,i)=>{const t=2*Math.PI*i/n-Math.PI/2;return L.point(R*Math.cos(t),R*Math.sin(t))})}
  const out=[];let leg=22,ang=0;for(let i=0;i<n;i++){ang+=26/leg+i*0.0005;out.push(L.point(leg*Math.cos(ang),leg*Math.sin(ang)));leg+=2*Math.PI*4.5/ang}return out}
+// Affichage de la carte (bouton en bas à droite, choix mémorisé) : « etat » = « ? », « ! » et pastilles ; « pins » = pastilles seules ;
+// « groupes » = pastilles regroupées en bulles numérotées selon le zoom (en dessous de GRPZ), toucher une bulle zoome dessus
+const AFFS={pins:["Pastilles seules","Pastilles seules, sans « ? » ni « ! »"],etat:["État de vérification","« ? » à vérifier, « ! » créé ou déplacé, pastille vérifié"],groupes:["Regroupés","Pastilles regroupées selon le niveau de zoom"]};
+let AFF=AFFS[memo("carteAffichage")]?memo("carteAffichage"):"etat";const GRPZ=17,GRPX=46;legende();
+const grpIcon=n=>{const d=n<10?32:n<100?38:44;return L.divIcon({className:"",iconSize:[d,d],iconAnchor:[d/2,d/2],html:`<div class="grp" style="width:${d}px;height:${d}px">${n}</div>`})};
+function setAff(m){AFF=m;memo("carteAffichage",m);legende();document.querySelectorAll(".affctl button").forEach(b=>{const on=b.dataset.aff===m;b.classList.toggle("on",on);b.setAttribute("aria-pressed",on)});placeMarkers()}
+function affCtl(m){const C=L.Control.extend({options:{position:"bottomright"},onAdd(){const d=L.DomUtil.create("div","leaflet-bar affctl");d.setAttribute("role","group");d.setAttribute("aria-label","Affichage des équipements");
+ const ic={pins:'<svg width="16" height="20" viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C6 1 1.5 5.4 1.5 11c0 7.3 10.5 18 10.5 18s10.5-10.7 10.5-18C22.5 5.4 18 1 12 1z" fill="currentColor"/><circle cx="12" cy="11" r="4" fill="#fff"/></svg>',etat:'<b style="font-size:15px">?!</b>',groupes:'<svg width="22" height="20" viewBox="0 0 22 20" aria-hidden="true"><circle cx="7" cy="8" r="6" fill="currentColor"/><circle cx="15.5" cy="12.5" r="6" fill="currentColor" stroke="#fff" stroke-width="1.5"/><text x="15.5" y="16" font-size="9" font-weight="700" text-anchor="middle" fill="#fff">3</text></svg>'};
+ d.innerHTML=Object.entries(AFFS).map(([k,[t,l]])=>`<button type="button" data-aff="${k}" title="${l}" aria-label="${t}" aria-pressed="${k===AFF}" class="${k===AFF?"on":""}">${ic[k]}</button>`).join("");
+ L.DomEvent.disableClickPropagation(d);d.onclick=e=>{const b=e.target.closest("[data-aff]");if(b)setAff(b.dataset.aff)};return d}});new C().addTo(m)}
 function placeMarkers(){if(!MAP)return;MLAY.clearLayers();const z=MAP.getZoom(),pts=MPTS.map(s=>({s,ll:L.latLng(+s.latitude,+s.longitude)}));pts.forEach(p=>p.px=MAP.project(p.ll,z));
+ if(AFF==="groupes"&&z<GRPZ){const used=new Set();
+  pts.forEach((p,i)=>{if(used.has(i))return;const g=[p];used.add(i);pts.forEach((q,j)=>{if(!used.has(j)&&p.px.distanceTo(q.px)<GRPX){g.push(q);used.add(j)}});
+   if(g.length===1){siteMarker(p.s,p.ll).addTo(MLAY);return}
+   const c=L.point(g.reduce((a,x)=>a+x.px.x,0)/g.length,g.reduce((a,x)=>a+x.px.y,0)/g.length),cll=MAP.unproject(c,z),b=L.latLngBounds(g.map(x=>x.ll));
+   L.marker(cll,{icon:grpIcon(g.length),title:`${g.length} équipements : touchez pour zoomer`}).on("click",()=>{const s=b.getNorthEast().distanceTo(b.getSouthWest());if(s<30)MAP.setView(cll,GRPZ);else MAP.fitBounds(b,{padding:[40,40],maxZoom:GRPZ})}).addTo(MLAY)});return}
  const used=new Set(),groups=[];
  pts.forEach((p,i)=>{if(used.has(i))return;const g=[p];used.add(i);pts.forEach((q,j)=>{if(!used.has(j)&&p.ll.distanceTo(q.ll)<SAME){g.push(q);used.add(j)}});groups.push(g)});
  groups.forEach(g=>{if(g.length===1){siteMarker(g[0].s,g[0].ll).addTo(MLAY);return}
@@ -254,7 +269,7 @@ function placeMarkers(){if(!MAP)return;MLAY.clearLayers();const z=MAP.getZoom(),
    L.polyline([p.ll,ll],{color:"#5f6368",weight:1,opacity:.7,interactive:false}).addTo(MLAY);siteMarker(p.s,ll).addTo(MLAY)});
   L.circleMarker(cll,{radius:2.5,color:"#5f6368",weight:1,fillColor:"#fff",fillOpacity:1,interactive:false}).addTo(MLAY)})}
 function drawMap(list){if(!LOK()){$("map").innerHTML='<div class="nomap">La carte n\'est pas disponible : déposez la bibliothèque Leaflet dans le dossier <b>lib/leaflet/</b> (voir LISEZ-MOI.txt).</div>';return}
- if(!MAP){MAP=L.map("map",{tapHold:true}).setView(CENTRE,ZOOM);fonds(MAP);MLAY=L.layerGroup().addTo(MAP);MAP.on("zoomend",placeMarkers);
+ if(!MAP){MAP=L.map("map",{tapHold:true}).setView(CENTRE,ZOOM);fonds(MAP);MLAY=L.layerGroup().addTo(MAP);affCtl(MAP);MAP.on("zoomend",placeMarkers);
   // appui long sur téléphone (clic droit sur ordinateur) : proposer de créer un équipement à cet endroit
   MAP.on("click",e=>{if(SIMP)simPoint(e.latlng)});
   MAP.on("contextmenu",e=>{if(SIMP)return;if(!canEd())return;const ll=e.latlng;
