@@ -422,7 +422,7 @@ async function simCreate(names,pts){if(!confirm(`Créer ${names.length} équipem
  $("f_n").textContent=`${data.length} équipement(s) créé(s) : ${data.map(d=>d.code).join(", ")}`;alert(`${data.length} équipement(s) créé(s) :\n`+data.map(d=>`${d.code} – ${d.nom}`).join("\n"))}
 
 // ===== RÉVOCATION (l'équipement reste en base mais n'est plus visible) =====
-const MREV={non_sportif:"Équipement non sportif",supprime:"Équipement supprimé",doublon:"Doublon"};
+const MREV={non_sportif:"Hors périmètre Pôle Sport",supprime:"Équipement supprimé",doublon:"Doublon"};
 const motifTxt=s=>s.motif_revocation==="doublon"&&s.doublon_de?`Doublon de ${s.doublon_de}`:MREV[s.motif_revocation]||"";
 // Doublon : l'équipement conservé doit être un autre équipement actif, désigné par son code AS-Tech
 const rvCible=c=>{c=(c||"").trim();return c&&sites.find(s=>s.code===c&&s.actif!==false&&s.id!==RV.id)};

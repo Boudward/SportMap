@@ -80,7 +80,7 @@ Version 1.4.1 (15/12/2026) : un site créé dans l'appli ne reçoit pas de code 
   attribué par la base ; seuls l'admin et le responsable de service peuvent saisir le code définitif. Filtre « Code provisoire »,
   colonne « Code provisoire » dans l'export pour AS-Tech.
 Version 1.5.0 (15/12/2026) : le code n'est plus modifiable dans l'appli (un code provisoire P… sera remplacé par requête SQL) ;
-  révocation d'un équipement avec motif obligatoire (équipement non sportif / équipement supprimé) : il reste en base mais
+  révocation d'un équipement avec motif obligatoire (hors périmètre Pôle Sport, anciennement « équipement non sportif » / équipement supprimé) : il reste en base mais
   n'est plus visible ; rétablissement par l'admin ou le responsable (Paramètres > Équipements révoqués) ; case « actif » retirée ;
   sur la carte, un équipement jamais vérifié sur place est marqué d'un « ! » dans la couleur de sa catégorie ;
   bouton photo placé sous la carte dans la fenêtre de modification.
