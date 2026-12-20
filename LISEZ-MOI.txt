@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.16.0 (20/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.16.1 (20/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -32,9 +32,10 @@ Hors application :
   sql/migration_1_14_0_revocation_doublon.sql  motif de révocation « doublon » et code de l'équipement conservé.
   sql/migration_1_15_0_basket_tennis.sql  catégories Basket et Tennis, reclassement des équipements concernés.
   sql/migration_1_16_0_position_proposee.sql  positions proposées (colonne gps_source).
+  sql/migration_1_16_1_protection_positions.sql  protection des positions relevées et rattrapage.
   sql/corrections/                     corrections ponctuelles (annulation d'une saisie, suppression d'un bien créé par erreur).
   sql/archives/                        anciens imports, à ne plus exécuter.
-  sql/schema_complet_1_16_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
+  sql/schema_complet_1_16_1.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
                                  profiles, demandes_compte, parametres, sites, photos, photos_supprimees, audit_log,
                                  droits (RLS) par rôle, bucket privé « photos ».
                                  Fin du fichier : requête pour désigner le premier administrateur.
@@ -51,7 +52,7 @@ Rôles :
 Le contrôle est fait par la base (RLS et déclencheurs), pas seulement par l'interface.
 
 Mise en service :
-  1. Supabase : exécuter sql/schema_complet_1_16_0.sql (base vierge) ;
+  1. Supabase : exécuter sql/schema_complet_1_16_1.sql (base vierge) ;
      Authentication > URL Configuration : Site URL = https://boudward.github.io/SportMap/ (et l'ajouter aux Redirect URLs).
   2. Compléter config.js (Project URL + clé anon).
   3. GitHub : Settings > Pages > Deploy from a branch > main / (root).
@@ -124,3 +125,5 @@ Version 1.16.0 (20/12/2026) : Paramètres > « Positions proposées » : pour le
   dans OpenStreetMap (Nominatim), sinon d'après l'adresse (Base Adresse Nationale) ; contrôle sur une carte, choix des propositions
   à garder ; les positions enregistrées sont marquées « proposée » et l'équipement reste « ? » jusqu'à sa vérification sur place.
   Google Maps n'est pas utilisé : ses conditions interdisent de conserver ses coordonnées et de les afficher sur une autre carte.
+Version 1.16.1 (20/12/2026) : une position proposée ne remplace jamais une position relevée ou corrigée (contrôle dans l'appli
+  et dans la base) ; la migration rétablit, d'après le registre, les positions relevées qu'une proposition aurait écrasées.

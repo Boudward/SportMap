@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.16.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.16.1 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -81,7 +81,7 @@ $("sug_l").onclick=async e=>{const b=e.target.closest("[data-se],[data-sd]");if(
 $("sug_l").onchange=async e=>{const c=e.target;let error;if(c.dataset.sp!==undefined)({error}=await sb.from("suggestions").update({priorite:c.value}).eq("id",c.dataset.sp));else if(c.dataset.sv!==undefined)({error}=await sb.from("suggestions").update({traitee:c.checked}).eq("id",c.dataset.sv));else return;if(error)alert(errMsg(error));renderSug()};
 $("hlp").onclick=()=>window.open(NOTICE[me&&me.role]||"notices/notice_consultation.html","_blank","noopener,noreferrer");
 
-const ERRS={sites_gps_coherent:"Latitude et longitude doivent être renseignées ensemble.",sites_doublon_code:"Indiquez le code AS-Tech de l'équipement conservé.",sites_doublon_lui_meme:"Un équipement ne peut pas être le doublon de lui-même.",sites_doublon_inconnu:"Le code doit être celui d'un autre équipement actif de l'inventaire.",sites_comptable_seul:"Votre profil ne peut modifier que le nom court.",sites_code_reserve:"Le code ne peut pas être modifié.",sites_cadastre_reserve:"La référence cadastrale ne peut pas être modifiée.",sites_parent_admin:"Seul l'admin peut modifier le parent.",sites_revocation_motif:"Choisissez le motif de la révocation.",sites_retablir_reserve:"Seuls l'admin et le responsable de service peuvent rétablir un équipement.",sites_code_obligatoire:"Le code ne peut pas être vidé."};
+const ERRS={sites_gps_coherent:"Latitude et longitude doivent être renseignées ensemble.",sites_position_relevee:"Cet équipement a déjà une position relevée : elle est conservée.",sites_doublon_code:"Indiquez le code AS-Tech de l'équipement conservé.",sites_doublon_lui_meme:"Un équipement ne peut pas être le doublon de lui-même.",sites_doublon_inconnu:"Le code doit être celui d'un autre équipement actif de l'inventaire.",sites_comptable_seul:"Votre profil ne peut modifier que le nom court.",sites_code_reserve:"Le code ne peut pas être modifié.",sites_cadastre_reserve:"La référence cadastrale ne peut pas être modifiée.",sites_parent_admin:"Seul l'admin peut modifier le parent.",sites_revocation_motif:"Choisissez le motif de la révocation.",sites_retablir_reserve:"Seuls l'admin et le responsable de service peuvent rétablir un équipement.",sites_code_obligatoire:"Le code ne peut pas être vidé."};
 const isProv=c=>/^P\d+$/.test(c||""); // code provisoire attribué par la base (P001…), en attente du code AS-Tech
 function errMsg(e){const m=(e&&e.message)||String(e);if(/Could not find the '[^']+' column|schema cache/i.test(m))return "La base de données n'est pas à jour : exécutez la dernière migration SQL.";if(/JWT expired|invalid JWT/i.test(m))return "Votre session a expiré : reconnectez-vous.";for(const k in ERRS)if(m.includes(k))return ERRS[k];
  if(e.code==="23505")return "Cet élément existe déjà (code de site en double ?).";if(e.code==="23503")return "Cet élément est utilisé ailleurs : suppression impossible.";
@@ -469,7 +469,7 @@ $("imf").onchange=async e=>{const f=e.target.files[0],m=$("immsg");e.target.valu
  m.style.color=bad.length?"":"var(--ok)";m.innerHTML=`${ins} site(s) créé(s), ${upd} mis à jour.`+(bad.length?`<br>${bad.length} ligne(s) rejetée(s) : ${bad.slice(0,15).map(esc).join(" · ")}${bad.length>15?" …":""}`:"");await load()};
 $("imgeo").onclick=async()=>{const m=$("immsg"),todo=sites.filter(s=>!hasGeo(s)&&(s.adresse||s.commune));let ok=0;m.style.color="";if(!todo.length){m.textContent="Tous les sites ayant une adresse sont déjà localisés.";return}
  for(let i=0;i<todo.length;i++){const s=todo[i];m.textContent=`Géocodage ${i+1}/${todo.length}…`;const r=await geocode([s.numero,s.adresse,s.code_postal,s.commune].filter(Boolean).join(" "));
-  if(r){const {error}=await sb.from("sites").update({latitude:r[0],longitude:r[1],gps_precision:null,gps_releve_le:null,gps_source:"adresse",maj_par:me.id,maj_par_nom:nm()}).eq("id",s.id);if(!error)ok++}await new Promise(z=>setTimeout(z,120))}
+  if(r){const {error}=await sb.from("sites").update({latitude:r[0],longitude:r[1],gps_precision:null,gps_releve_le:null,gps_source:"adresse",maj_par:me.id,maj_par_nom:nm()}).eq("id",s.id).is("latitude",null);if(!error)ok++}await new Promise(z=>setTimeout(z,120))}
  m.style.color="var(--ok)";m.textContent=`${ok} site(s) localisé(s) sur ${todo.length} à partir de l'adresse. Ces positions sont approximatives : elles seront à confirmer lors des visites sur place.`;await load()};
 
 // ===== POSITIONS PROPOSÉES : OpenStreetMap (Nominatim) d'après le nom, sinon Base Adresse Nationale d'après l'adresse =====
@@ -503,8 +503,10 @@ $("pp_rows").onchange=e=>{const c=e.target.closest("[data-ppc]");if(!c)return;PP
 $("pp_rows").onclick=e=>{if(e.target.closest("input"))return;const t=e.target.closest("[data-pp]");if(!t||!PPMAP)return;const p=PP[+t.dataset.pp];if(p.r)PPMAP.setView([p.r.lat,p.r.lon],17)};
 $("pp_all").onchange=e=>{PP.forEach(p=>{if(p.r)p.ok=e.target.checked});ppDraw()};
 $("pp_save").onclick=async()=>{const L2=PP.filter(p=>p.ok&&p.r);if(!L2.length){$("pp_m").textContent="Aucune proposition cochée.";return}if(!confirm(`Enregistrer ${L2.length} position(s) proposée(s) ? Les équipements resteront marqués « ? » jusqu'à leur vérification sur place.`))return;
- $("pp_save").disabled=true;let ok=0,ko=0;for(const p of L2){const {error}=await sb.from("sites").update({latitude:+p.r.lat.toFixed(7),longitude:+p.r.lon.toFixed(7),gps_precision:null,gps_releve_le:null,gps_source:p.r.src,maj_par:me.id,maj_par_nom:nm()}).eq("id",p.s.id);error?ko++:ok++}
- $("pp_save").disabled=false;PP=PP.filter(p=>!(p.ok&&p.r));$("pp_m").style.color=ko?"":"var(--ok)";$("pp_m").textContent=`${ok} position(s) enregistrée(s)${ko?`, ${ko} refusée(s)`:""}.`;ppDraw();await load()};
+ // Une proposition ne remplace jamais une position relevée entre-temps (sur un autre appareil) : on relit la base et on n'écrit que si la position est encore vide
+ $("pp_save").disabled=true;await load();let ok=0,ko=0,deja=0;for(const p of L2){const cur=sites.find(s=>s.id===p.s.id);if(!cur||hasGeo(cur)){deja++;continue}
+  const {data,error}=await sb.from("sites").update({latitude:+p.r.lat.toFixed(7),longitude:+p.r.lon.toFixed(7),gps_precision:null,gps_releve_le:null,gps_source:p.r.src,maj_par:me.id,maj_par_nom:nm()}).eq("id",p.s.id).is("latitude",null).select("id");error?ko++:data&&data.length?ok++:deja++}
+ $("pp_save").disabled=false;PP=PP.filter(p=>!(p.ok&&p.r));$("pp_m").style.color=ko?"":"var(--ok)";$("pp_m").textContent=`${ok} position(s) enregistrée(s)${deja?`, ${deja} ignorée(s) car déjà localisée(s) entre-temps (votre position est conservée)`:""}${ko?`, ${ko} refusée(s)`:""}.`;ppDraw();await load()};
 
 // ===== PARAMÈTRES (admin et responsable de service) =====
 $("adm").onclick=()=>{const op=$("ad").classList.toggle("hide");$("flt").classList.toggle("hide",!op);$("adm").title=op?"Paramètres":"Retour à l'inventaire";render();if(!op){loadAdmin();regRef();regLoad();loadRevoques()}};
@@ -533,7 +535,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.16.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.16.1",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   {const r=await allRows("suggestions");if(!r.error)o.suggestions=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);

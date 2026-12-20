@@ -1,5 +1,5 @@
 -- =====================================================================================
--- INVENTAIRE DES SITES – schéma complet 1.16.0 (20/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
+-- INVENTAIRE DES SITES – schéma complet 1.16.1 (20/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
 -- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
 -- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
 -- audit_log, fonction marquer_connexion, bucket privé « photos ».
@@ -300,6 +300,9 @@ language plpgsql set search_path = public as $$
 begin
   if new.latitude is null or new.longitude is null then
     new.gps_source := null;
+  elsif tg_op = 'UPDATE' and new.gps_source is not null and new.gps_source is distinct from old.gps_source
+        and old.latitude is not null and old.longitude is not null and old.gps_source is null then
+    raise exception 'sites_position_relevee';   -- une proposition ne remplace jamais une position relevée ou corrigée
   elsif tg_op = 'UPDATE' and (new.latitude is distinct from old.latitude or new.longitude is distinct from old.longitude)
         and new.gps_source is not distinct from old.gps_source then
     new.gps_source := null;   -- coordonnées changées sans nouvelle proposition : ce n'est plus une proposition
