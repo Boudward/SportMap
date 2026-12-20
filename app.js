@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.16.1 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.17.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -172,7 +172,7 @@ async function load(){
  const ty=await sb.from("typologies").select("*").order("ordre");TYPO=ty.error?[]:ty.data||[];
  const s=await allRows("sites","nom");if(s.error){alert("Erreur de chargement : "+errMsg(s.error));return}sites=s.data;
  if(PH()){const ph=await sb.from("photos").select("site_id").order("site_id");NPH={};(ph.data||[]).forEach(x=>NPH[x.site_id]=(NPH[x.site_id]||0)+1)}
- fillFilters();render();
+ await deLoad();fillFilters();render();if(CUR&&$("fdes"))deFiche(CUR);
 }
 let NPH={};
 $("rfr").onclick=load;
@@ -302,11 +302,12 @@ function openFi(id){const s=sites.find(x=>x.id===id);if(!s)return;CUR=s;history.
   ${row("Dernière modification",s.updated_at?tlTime(s.updated_at)+(s.maj_par_nom?" par "+s.maj_par_nom:""):"")}</dl>
   ${hasGeo(s)?"":'<p class="meta off">Ce site n\'est pas encore localisé.</p>'}
   ${PH()?'<div id="phz"></div>':""}
+  <div id="fdes"></div>
   <div class="btns">${s.actif===false?(staff()?'<button id="fiR">Rétablir l\'équipement</button>':""):canEd()?'<button class="cta" id="fiS">📍 Mettre à jour sur place</button><button id="fiE">Modifier</button><button class="sec" id="fiD">Créer des équipements similaires</button><button class="sec danger" id="fiV">Révoquer…</button>':canNc()?'<button id="fiE">Modifier le nom court</button>':""}
   <a class="btn sec" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${dest}">Itinéraire</a>
   ${hasGeo(s)?`<a class="btn sec" target="_blank" rel="noopener noreferrer" href="https://waze.com/ul?ll=${dest}&navigate=yes">Waze</a><button class="sec" id="fiC">Copier le lien de la fiche</button>`:""}</div>`;
  $("fiX").onclick=()=>$("dFi").close();
- if($("fiS"))$("fiS").onclick=()=>openEd(s,true);if($("fiV"))$("fiV").onclick=()=>openRv(s);if($("fiD"))$("fiD").onclick=()=>openSim(s);if($("fiR"))$("fiR").onclick=()=>retablir(s);if($("fiE"))$("fiE").onclick=()=>openEd(s,false);
+ if($("fiS"))$("fiS").onclick=()=>openEd(s,true);if($("fiV"))$("fiV").onclick=()=>openRv(s);if($("fiD"))$("fiD").onclick=()=>openSim(s);if($("fiR"))$("fiR").onclick=()=>retablir(s);if($("fiE"))$("fiE").onclick=()=>openEd(s,false);deFiche(s);
  if($("fiC"))$("fiC").onclick=()=>navigator.clipboard.writeText(location.href).then(()=>{$("fiC").textContent="Lien copié"},()=>prompt("Lien de la fiche :",location.href));
  if(!$("dFi").open)$("dFi").showModal();phRender(s)}
 $("dFi").addEventListener("close",()=>{CUR=null;history.replaceState(null,"",location.pathname+location.search)});
@@ -508,8 +509,90 @@ $("pp_save").onclick=async()=>{const L2=PP.filter(p=>p.ok&&p.r);if(!L2.length){$
   const {data,error}=await sb.from("sites").update({latitude:+p.r.lat.toFixed(7),longitude:+p.r.lon.toFixed(7),gps_precision:null,gps_releve_le:null,gps_source:p.r.src,maj_par:me.id,maj_par_nom:nm()}).eq("id",p.s.id).is("latitude",null).select("id");error?ko++:data&&data.length?ok++:deja++}
  $("pp_save").disabled=false;PP=PP.filter(p=>!(p.ok&&p.r));$("pp_m").style.color=ko?"":"var(--ok)";$("pp_m").textContent=`${ok} position(s) enregistrée(s)${deja?`, ${deja} ignorée(s) car déjà localisée(s) entre-temps (votre position est conservée)`:""}${ko?`, ${ko} refusée(s)`:""}.`;ppDraw();await load()};
 
+// ===== DATA ES (ministère des Sports) – étape 1 : copie locale, périmètre, rapprochements avec les équipements SportMap =====
+// Périmètre : équipements de la Ville sur Montpellier, équipements de la Métropole sur ses 31 communes. Données ouvertes (Licence Ouverte 2.0).
+const DEAPI="https://equipements.sports.gouv.fr/api/explore/v2.1/catalog/datasets/data-es/exports/json",DEFICHE=c=>`https://equipements.sports.gouv.fr/explore/dataset/data-es/table/?q=${encodeURIComponent(c)}`;
+const MMM={"34022":"Baillargues","34027":"Beaulieu","34057":"Castelnau-le-Lez","34058":"Castries","34077":"Clapiers","34087":"Cournonsec","34088":"Cournonterral","34095":"Fabrègues","34116":"Grabels","34120":"Jacou","34123":"Juvignac","34129":"Lattes","34134":"Lavérune","34090":"Le Crès","34163":"Montaud","34169":"Montferrier-sur-Lez","34172":"Montpellier","34179":"Murviel-lès-Montpellier","34198":"Pérols","34202":"Pignan","34217":"Prades-le-Lez","34227":"Restinclières","34244":"Saint-Brès","34249":"Saint-Drézéry","34256":"Saint-Geniès-des-Mourgues","34259":"Saint-Georges-d'Orques","34270":"Saint-Jean-de-Védas","34295":"Saussan","34307":"Sussargues","34327":"Vendargues","34337":"Villeneuve-lès-Maguelone"};
+const MMMN=new Set(Object.values(MMM).map(c=>norm(c).replace(/[^a-z]/g,"")));
+const DEPER={ville:"Ville de Montpellier",metropole:"Métropole",autre:"Hors périmètre"};
+let DE=[],DEL=[],DEI={},DEOK=false;   // DE : copie Data ES (sans le brut) ; DEL : rapprochements ; DEI : index par code
+async function deLoad(){const c="equip_numero,inst_numero,equip_nom,inst_nom,type_nom,famille,prop_type,prop_nom,commune,code_insee,code_postal,adresse,latitude,longitude,acces_libre,maj_date,perimetre,present,importe_le";
+ let r=[];for(let i=0;;i+=1000){const {data,error}=await sb.from("dataes").select(c).order("equip_numero").range(i,i+999);if(error){DEOK=false;DE=[];DEL=[];DEI={};return}r=r.concat(data);if(data.length<1000)break}
+ const l=await sb.from("site_dataes").select("*");DE=r;DEL=l.error?[]:l.data||[];DEI=Object.fromEntries(DE.map(d=>[d.equip_numero,d]));DEOK=true}
+const deDe=id=>DEL.filter(l=>l.site_id===id).map(l=>DEI[l.equip_numero]||{equip_numero:l.equip_numero});
+// Lecture d'un enregistrement Data ES quel que soit le format (API JSON, export JSON ou CSV) : on essaie plusieurs noms de champs
+const deVal=v=>v==null?"":typeof v==="object"&&!Array.isArray(v)?(v.name||v.label||v.nom||""):Array.isArray(v)?v.join(", "):String(v);
+function dePick(o,...k){for(const x of k){if(o[x]!=null&&deVal(o[x]).trim()!=="")return deVal(o[x]).trim()}return ""}
+function deCoord(o){let c=o.equip_coordonnees??o.coordonnees??o.geo_point_2d??o.equip_coord;let la=null,lo=null;
+ if(c&&typeof c==="object"&&!Array.isArray(c)){la=c.lat;lo=c.lon??c.lng}else if(Array.isArray(c)){la=c[0];lo=c[1]}else if(typeof c==="string"&&c.includes(",")){[la,lo]=c.split(",").map(x=>x.trim())}
+ if(la==null){la=o.equip_y??o.latitude;lo=o.equip_x??o.longitude}la=parseFloat(String(la??"").replace(",","."));lo=parseFloat(String(lo??"").replace(",","."));
+ return isFinite(la)&&isFinite(lo)&&Math.abs(la)<=90&&Math.abs(lo)<=180&&(la||lo)?[la,lo]:[null,null]}
+function deNorm(o){const num=dePick(o,"equip_numero","equip_num","numero_equipement");if(!num)return null;
+ const insee=dePick(o,"new_code","com_code","inst_com_code","code_insee","insee","equip_com_code"),com=dePick(o,"new_name","com_nom","inst_com_nom","commune","equip_com_nom","inst_commune");
+ const epci=norm(dePick(o,"epci_code","epci_siren")+" "+dePick(o,"epci_nom","epci")),dans=epci.includes("243400017")||/montpellier.*metropole/.test(epci)||!!MMM[insee]||MMMN.has(norm(com).replace(/[^a-z]/g,""));
+ if(!dans)return null;
+ const pt=dePick(o,"equip_prop_type","inst_prop_type","prop_type","proprietaire_type"),pn=dePick(o,"equip_prop_nom","inst_prop_nom","proprietaire_nom","prop_nom"),np=norm(pt+" "+pn);
+ const mtp=insee==="34172"||norm(com).replace(/[^a-z]/g,"")==="montpellier";
+ const per=/intercommun|epci|groupement|metropole|etablissement public de cooperation/.test(np)?"metropole":(/commun/.test(norm(pt))&&mtp)?"ville":"autre";
+ const [la,lo]=deCoord(o);
+ return{equip_numero:num,inst_numero:dePick(o,"inst_numero","inst_num")||null,equip_nom:dePick(o,"equip_nom","nom")||null,inst_nom:dePick(o,"inst_nom")||null,type_nom:dePick(o,"equip_type_name","equip_type_nom","equip_type","type_nom")||null,
+  famille:dePick(o,"equip_type_famille","equip_famille","famille")||null,prop_type:pt||null,prop_nom:pn||null,commune:com||MMM[insee]||null,code_insee:insee||null,code_postal:dePick(o,"inst_cp","code_postal","cp")||null,
+  adresse:dePick(o,"inst_adresse","adresse")||null,latitude:la,longitude:lo,acces_libre:dePick(o,"equip_acc_libre","acces_libre")||null,maj_date:dePick(o,"equip_maj_date","date_maj","maj_date")||null,perimetre:per,present:true,importe_le:new Date().toISOString(),brut:o}}
+async function deEnregistrer(recs){const m=$("de_m"),seen=new Map();recs.forEach(o=>{const r=deNorm(o);if(r&&!seen.has(r.equip_numero))seen.set(r.equip_numero,r)});const L2=[...seen.values()];
+ if(!L2.length){m.textContent="Aucun équipement de Montpellier Méditerranée Métropole dans ces données. Vérifiez le fichier ou réessayez plus tard.";return false}
+ for(let i=0;i<L2.length;i+=400){m.textContent=`Enregistrement ${Math.min(i+400,L2.length)}/${L2.length}…`;const {error}=await sb.from("dataes").upsert(L2.slice(i,i+400),{onConflict:"equip_numero"});if(error){m.textContent="Enregistrement impossible : "+errMsg(error);return false}}
+ const abs=DE.filter(d=>d.present!==false&&!seen.has(d.equip_numero)).map(d=>d.equip_numero);   // disparus de Data ES depuis le dernier import
+ for(let i=0;i<abs.length;i+=200)await sb.from("dataes").update({present:false}).in("equip_numero",abs.slice(i,i+200));
+ await deLoad();const n=k=>L2.filter(r=>r.perimetre===k).length;m.style.color="var(--ok)";
+ m.textContent=`${L2.length} équipement(s) Data ES dans la Métropole : ${n("ville")} de la Ville de Montpellier, ${n("metropole")} de la Métropole, ${n("autre")} d'autres propriétaires (hors périmètre).${abs.length?` ${abs.length} équipement(s) n'apparaissent plus dans Data ES.`:""}`;deStats();return true}
+$("de_api").onclick=async()=>{const m=$("de_m");m.style.color="";$("de_api").disabled=true;let recs=null;
+ for(const w of ['epci_code="243400017"','dep_code="34"']){m.textContent="Téléchargement depuis Data ES…";try{const r=await fetch(DEAPI+"?where="+encodeURIComponent(w));if(r.ok){const j=await r.json();if(Array.isArray(j)&&j.length){recs=j;break}}}catch(_){}}
+ if(!recs){m.textContent="Data ES ne répond pas depuis l'appli. Téléchargez l'export (JSON ou CSV) sur equipements.sports.gouv.fr, filtré sur l'Hérault, puis importez le fichier ci-dessous.";$("de_api").disabled=false;return}
+ await deEnregistrer(recs);$("de_api").disabled=false};
+$("de_fb").onclick=()=>$("de_f").click();
+$("de_f").onchange=async e=>{const f=e.target.files[0];if(!f)return;const m=$("de_m");m.style.color="";m.textContent="Lecture du fichier…";const t=await f.text();let recs=[];
+ try{if(/^\s*[\[{]/.test(t)){const j=JSON.parse(t);recs=Array.isArray(j)?j:(j.results||j.records||[]).map(x=>x.fields||x)}else recs=parseCSV(t)}catch(_){m.textContent="Fichier illisible : choisissez l'export JSON ou CSV de Data ES.";return}
+ await deEnregistrer(recs);e.target.value=""};
+// Catégorie SportMap la plus proche d'un type Data ES (sert seulement à classer les propositions)
+function deCat(d){const t=norm((d.type_nom||"")+" "+(d.famille||""));return /tennis de table|ping/.test(t)?"tennis_table":/piscine|bassin|natation/.test(t)?"piscine":/boul|petanque/.test(t)?"boulodrome":/tennis|padel/.test(t)?"tennis":/basket/.test(t)?"basket":/salle|gymnase|dojo|combat|danse|musculation/.test(t)?"gymnase":/multisport|city|plateau/.test(t)?"multisports":/football|rugby|athletisme|grand jeu|terrain/.test(t)?"stade":/fitness|agres|parcours|street|workout/.test(t)?"agres_fitness":"autre"}
+const CATPROCHE={gymnase:["salle_sports","peps"],salle_sports:["gymnase","peps"],peps:["gymnase","salle_sports"],stade:["multisports"],multisports:["basket","stade"],basket:["multisports"]};
+function deScore(d,s){const dist=L.latLng(d.latitude,d.longitude).distanceTo([+s.latitude,+s.longitude]);if(dist>200)return null;let sc=dist<=30?3:dist<=80?2:1,why=[`${Math.round(dist)} m`];
+ const c=deCat(d);if(c===s.categorie_site){sc+=2;why.push("même catégorie")}else if((CATPROCHE[c]||[]).includes(s.categorie_site)){sc+=1;why.push("catégorie proche")}
+ const a=ppMots(d.equip_nom+" "+(d.inst_nom||"")),b=ppMots(s.nom),com=a.filter(w=>b.includes(w));if(com.length){sc+=2;why.push("nom : "+com.slice(0,2).join(", ").toLowerCase())}
+ if((d.perimetre==="ville")!==(s.proprietaire==="ville"))sc-=1;return{sc,dist,why:why.join(" · ")}}
+let DEP=[],DEMAP=null,DELAY=null;
+$("de_prop").onclick=()=>{if(!DEOK||!DE.length){$("de_m").textContent="Importez d'abord Data ES.";return}const lies=new Set(DEL.map(l=>l.equip_numero)),cand=sites.filter(s=>s.actif!==false&&hasGeo(s));
+ DEP=DE.filter(d=>d.present!==false&&d.perimetre!=="autre"&&!lies.has(d.equip_numero)&&d.latitude!=null).map(d=>{let best=null;cand.forEach(s=>{const r=deScore(d,s);if(r&&(!best||r.sc>best.sc||(r.sc===best.sc&&r.dist<best.dist)))best={s,...r}});return best&&best.sc>=3?{d,...best,ok:best.sc>=5}:null}).filter(Boolean).sort((a,b)=>b.sc-a.sc);
+ $("de_m").style.color="";$("de_m").textContent=DEP.length?`${DEP.length} rapprochement(s) proposé(s). Les plus sûrs sont cochés ; vérifiez les autres avant d'enregistrer.`:"Aucune nouvelle proposition.";deDraw()};
+function deDraw(){$("de_rows").innerHTML=DEP.map((p,i)=>`<tr data-dp="${i}" style="cursor:pointer"><td><input type="checkbox" data-dpc="${i}"${p.ok?" checked":""} aria-label="Valider ce rapprochement"></td><td><a href="${DEFICHE(p.d.equip_numero)}" target="_blank" rel="noopener">${esc(p.d.equip_numero)}</a><br><b>${esc(p.d.equip_nom||"")}</b><br><small class="meta">${esc([p.d.type_nom,p.d.inst_nom].filter(Boolean).join(" · "))}</small></td><td>${esc(p.s.code||"")}<br><b>${esc(p.s.nom)}</b><br><small class="meta">${esc(SCAT[p.s.categorie_site]||"")}</small></td><td><small>${esc(p.why)}</small></td></tr>`).join("");
+ $("de_save").classList.toggle("hide",!DEP.length);$("de_map").classList.toggle("hide",!DEP.length||!LOK());if(!DEP.length||!LOK())return;
+ if(!DEMAP){DEMAP=L.map("de_map");fonds(DEMAP);DELAY=L.layerGroup().addTo(DEMAP)}DELAY.clearLayers();const b=[];
+ DEP.forEach((p,i)=>{const a=[p.d.latitude,p.d.longitude],z=[+p.s.latitude,+p.s.longitude];b.push(a,z);L.polyline([a,z],{color:p.ok?"#1a73e8":"#9aa0a6",weight:2,dashArray:p.ok?null:"4 4"}).addTo(DELAY);
+  L.circleMarker(a,{radius:6,color:"#fff",weight:2,fillColor:"#e37400",fillOpacity:1}).bindTooltip(`Data ES : ${esc(p.d.equip_nom||p.d.equip_numero)}`).on("click",()=>{const r=$("de_rows").querySelector(`[data-dp="${i}"]`);if(r)r.scrollIntoView({block:"nearest"})}).addTo(DELAY);
+  L.circleMarker(z,{radius:6,color:"#fff",weight:2,fillColor:colOf(p.s),fillOpacity:1}).bindTooltip(`SportMap : ${esc(p.s.nom)}`).addTo(DELAY)});
+ setTimeout(()=>{DEMAP.invalidateSize();if(!DEMAP._fit){DEMAP.fitBounds(b,{padding:[30,30],maxZoom:17});DEMAP._fit=1}},50)}
+$("de_rows").onchange=e=>{const c=e.target.closest("[data-dpc]");if(c){DEP[+c.dataset.dpc].ok=c.checked;deDraw()}};
+$("de_rows").onclick=e=>{if(e.target.closest("input,a"))return;const t=e.target.closest("[data-dp]");if(!t||!DEMAP)return;const p=DEP[+t.dataset.dp];DEMAP.fitBounds([[p.d.latitude,p.d.longitude],[+p.s.latitude,+p.s.longitude]],{padding:[60,60],maxZoom:18})};
+$("de_save").onclick=async()=>{const L2=DEP.filter(p=>p.ok);if(!L2.length){$("de_m").textContent="Aucun rapprochement coché.";return}
+ const {error}=await sb.from("site_dataes").upsert(L2.map(p=>({site_id:p.s.id,equip_numero:p.d.equip_numero,valide_par:me.id,valide_par_nom:nm()})),{onConflict:"site_id,equip_numero"});
+ if(error){$("de_m").textContent="Enregistrement impossible : "+errMsg(error);return}DEP=DEP.filter(p=>!p.ok);if(DEMAP)DEMAP._fit=0;await deLoad();deDraw();$("de_m").style.color="var(--ok)";$("de_m").textContent=`${L2.length} rapprochement(s) enregistré(s).`;deStats()};
+function deStats(){if(!DEOK){$("de_st").innerHTML='<p class="msg">Les tables Data ES n\'existent pas encore : exécutez migration_1_17_0_data_es.sql dans Supabase.</p>';return}
+ const P=DE.filter(d=>d.present!==false&&d.perimetre!=="autre"),lies=new Set(DEL.map(l=>l.equip_numero)),sl=new Set(DEL.map(l=>l.site_id)),act=sites.filter(s=>s.actif!==false);
+ const last=DE.reduce((a,d)=>d.importe_le>a?d.importe_le:a,""),types={};DE.forEach(d=>{const k=(d.prop_type||"(non renseigné)")+" → "+DEPER[d.perimetre];types[k]=(types[k]||0)+1});
+ $("de_st").innerHTML=DE.length?`<p class="meta">Dernier import : <b>${last?dDay(last):"—"}</b>. Dans le périmètre : <b>${P.length}</b> équipement(s) Data ES (${P.filter(d=>d.perimetre==="ville").length} Ville, ${P.filter(d=>d.perimetre==="metropole").length} Métropole), dont <b>${P.filter(d=>lies.has(d.equip_numero)).length}</b> rapproché(s) et <b>${P.filter(d=>!lies.has(d.equip_numero)).length}</b> sans équivalent dans SportMap. Équipements SportMap actifs sans code Data ES : <b>${act.filter(s=>!sl.has(s.id)).length}</b> sur ${act.length}.</p><details><summary class="meta">Types de propriétaire trouvés et périmètre retenu</summary><ul class="meta">${Object.entries(types).sort().map(([k,n])=>`<li>${esc(k)} : ${n}</li>`).join("")}</ul></details>`:'<p class="meta">Data ES n\'a pas encore été importé.</p>'}
+// Fiche : codes Data ES rapprochés ; l'admin et le responsable de service ajoutent ou retirent un rapprochement
+function deFiche(s){const el=$("fdes");if(!el)return;if(!DEOK){el.innerHTML="";return}const L2=deDe(s.id),st=staff();
+ let sug=[];if(st&&hasGeo(s)){const lies=new Set(DEL.map(l=>l.equip_numero));sug=DE.filter(d=>d.present!==false&&!lies.has(d.equip_numero)&&d.latitude!=null).map(d=>({d,r:deScore(d,s)})).filter(x=>x.r).sort((a,b)=>b.r.sc-a.r.sc||a.r.dist-b.r.dist).slice(0,3)}
+ el.innerHTML=`<h3 style="margin:14px 0 4px;font-size:15px">Data ES (ministère des Sports)</h3>${L2.length?`<ul class="dels">${L2.map(d=>`<li><a href="${DEFICHE(d.equip_numero)}" target="_blank" rel="noopener">${esc(d.equip_numero)}</a> – ${esc(d.equip_nom||"(absent de la copie Data ES)")}${d.type_nom?` <small class="meta">${esc(d.type_nom)}</small>`:""}${d.present===false?' <span class="tag s-att">n\'apparaît plus dans Data ES</span>':""}${st?` <button type="button" class="sec ic" data-deu="${esc(d.equip_numero)}" title="Retirer ce rapprochement" aria-label="Retirer ce rapprochement">✕</button>`:""}</li>`).join("")}</ul>`:'<p class="meta" style="margin:0">Aucun équipement Data ES rapproché.</p>'}
+ ${st?`<div class="row" style="align-items:end;margin-top:6px"><div><label for="de_c">Ajouter un code Data ES</label><input id="de_c" list="de_dl" placeholder="E034I…" autocomplete="off"><datalist id="de_dl">${sug.map(x=>`<option value="${esc(x.d.equip_numero)}">${esc(x.d.equip_nom||"")}</option>`).join("")}</datalist></div><button type="button" class="sec" id="de_add" style="flex:0 0 auto">Rapprocher</button></div>
+  ${sug.length?`<p class="meta" style="margin:4px 0 0">À proximité, non rapprochés : ${sug.map(x=>`<button type="button" class="lnk" data-dea="${esc(x.d.equip_numero)}">${esc(x.d.equip_nom||x.d.equip_numero)}</button> <small>(${esc(x.r.why)})</small>`).join(" ; ")}</p>`:""}<p class="msg" id="de_fm"></p>`:""}`;
+ if(!st)return;const lier=async c=>{c=(c||"").trim().toUpperCase();const fm=$("de_fm");if(!DEI[c]){fm.textContent="Code inconnu dans la copie Data ES (importez Data ES ou vérifiez le code).";return}
+  const {error}=await sb.from("site_dataes").upsert({site_id:s.id,equip_numero:c,valide_par:me.id,valide_par_nom:nm()},{onConflict:"site_id,equip_numero"});if(error){fm.textContent=errMsg(error);return}await deLoad();deFiche(s)};
+ $("de_add").onclick=()=>lier($("de_c").value);el.querySelectorAll("[data-dea]").forEach(b=>b.onclick=()=>lier(b.dataset.dea));
+ el.querySelectorAll("[data-deu]").forEach(b=>b.onclick=async()=>{if(!confirm("Retirer ce rapprochement avec Data ES ?"))return;const {error}=await sb.from("site_dataes").delete().eq("site_id",s.id).eq("equip_numero",b.dataset.deu);if(error){alert(errMsg(error));return}await deLoad();deFiche(s)})}
+
 // ===== PARAMÈTRES (admin et responsable de service) =====
-$("adm").onclick=()=>{const op=$("ad").classList.toggle("hide");$("flt").classList.toggle("hide",!op);$("adm").title=op?"Paramètres":"Retour à l'inventaire";render();if(!op){loadAdmin();regRef();regLoad();loadRevoques()}};
+$("adm").onclick=()=>{const op=$("ad").classList.toggle("hide");$("flt").classList.toggle("hide",!op);$("adm").title=op?"Paramètres":"Retour à l'inventaire";render();if(!op){loadAdmin();regRef();regLoad();loadRevoques();deStats()}};
 async function loadAdmin(){if(me.role!=="admin")return;
  const [dc,pr]=await Promise.all([sb.from("demandes_compte").select("*").order("created_at",{ascending:false}),sb.from("profiles").select("*").order("created_at",{ascending:false})]);
  const pm=Object.fromEntries((pr.data||[]).map(u=>[(u.email||"").toLowerCase(),u]));
@@ -535,9 +618,9 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.16.1",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.17.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
-  {const r=await allRows("suggestions");if(!r.error)o.suggestions=r.data}
+  for(const t of ["suggestions","dataes","site_dataes"]){const r=await allRows(t,t==="dataes"?"equip_numero":t==="site_dataes"?"site_id":"id");if(!r.error)o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};
 
