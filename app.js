@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.15.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.16.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -204,7 +204,7 @@ function render(){if(!me)return;const LS=filtered();
  $("lrows").innerHTML=LS.map(s=>`<tr class="c" data-id="${s.id}">
   <td class="nw" data-k="code">${esc(s.code||"")}${isProv(s.code)?' <span class="tag s-att" title="Code provisoire, en attente du code AS-Tech">provisoire</span>':""}</td><td data-k="nom"><span class="dot" style="background:${colOf(s)}"></span><b>${esc(s.nom)}</b></td>
   <td data-k="prop">${esc(SPROP[s.proprietaire]||"")}</td><td data-k="cat">${esc(SCAT[s.categorie_site]||"")}</td><td data-k="sec">${esc(SSEC[s.secteur]||"")}</td><td data-k="com">${esc(s.commune||"")}</td><td data-k="erp">${s.erp?"ERP":""}</td>
-  <td class="nw" data-k="gps">${hasGeo(s)?`<span class="on">✓</span>${s.gps_precision?` ±${s.gps_precision} m`:""}`:'<span class="off">À relever</span>'}</td>
+  <td class="nw" data-k="gps">${hasGeo(s)?s.gps_source?`<span class="s-att" title="Position proposée (${GSRC[s.gps_source]}), à confirmer sur place">≈ proposée</span>`:`<span class="on">✓</span>${s.gps_precision?` ±${s.gps_precision} m`:""}`:'<span class="off">À relever</span>'}</td>
   <td class="nw" data-k="verif">${s.actif===false?`<span class="s-att">Révoqué</span>${s.motif_revocation?" – "+esc(motifTxt(s)):""}`:s.verifie_le?dDay(s.verifie_le):'<span class="s-att">À vérifier</span>'}</td><td data-k="ph">${NPH[s.id]||""}</td>
   ${POS?`<td class="nw" data-k="dist">${isFinite(s._d)?s._d.toFixed(1).replace(".",",")+" km":""}</td>`:""}</tr>`).join("");
  $("lempty").classList.toggle("hide",!!LS.length);
@@ -223,7 +223,8 @@ const warnIcon=(c,z)=>{const H=Math.round(Math.min(52,Math.max(30,30+((z||14)-12
 const qIcon=(c,z)=>{const H=Math.round(Math.min(52,Math.max(30,30+((z||14)-12)*4))),W=Math.round(H*.55); // « ? » même style que le « ! »
  return L.divIcon({className:"",iconSize:[W,H],iconAnchor:[W/2,H],popupAnchor:[0,-H+4],html:`<svg class="excl" width="${W}" height="${H}" viewBox="0 0 16 30" preserveAspectRatio="none" aria-hidden="true"><path d="M3.2 9.5A4.8 4.8 0 1 1 10.6 13.6C8.9 14.7 8 15.6 8 17.6V20.5" fill="none" stroke="#fff" stroke-width="6.2"/><path d="M5.5 23h5v5h-5z" fill="${c}" stroke="#fff" stroke-width="1.5"/><path d="M3.2 9.5A4.8 4.8 0 1 1 10.6 13.6C8.9 14.7 8 15.6 8 17.6V20.5" fill="none" stroke="${c}" stroke-width="3.4"/></svg>`})};
 // État d'un site sur la carte : vérifié (pastille), créé dans l'appli ou déplacé et pas encore vérifié (« ! »), sinon jamais vérifié (« ? »)
-const etat=s=>s.verifie_le?"ok":(isProv(s.code)||s.gps_releve_le)?"modif":"q";
+const etat=s=>s.verifie_le?"ok":s.gps_source?"q":(isProv(s.code)||s.gps_releve_le)?"modif":"q";
+const GSRC={osm:"OpenStreetMap",adresse:"adresse"};
 const pinIcon=(c,big)=>L.divIcon({className:"",iconSize:big?[28,28]:[22,22],iconAnchor:big?[14,28]:[11,22],popupAnchor:[0,-20],html:`<div class="pin" style="background:${c}${big?";width:28px;height:28px":""}"></div>`});
 // Fonds de plan : plan OpenStreetMap, plan IGN, vue satellite (photographies aériennes IGN), et cadastre IGN en surimpression.
 // Le choix est mémorisé sur l'appareil. Échelle métrique en bas à gauche.
@@ -296,7 +297,7 @@ function openFi(id){const s=sites.find(x=>x.id===id);if(!s)return;CUR=s;history.
   <div class="verif${s.verifie_le?"":" no"}">${s.verifie_le?`Vérifié sur place le <b>${dDay(s.verifie_le)}</b>${s.verifie_par_nom?" par "+esc(s.verifie_par_nom):""}`:"<b>Jamais vérifié sur place.</b>"}</div>
   <dl class="fi">${isProv(s.code)?`<dt>Code</dt><dd>${esc(s.code)} <span class="tag s-att">provisoire</span> en attente du code attribué dans AS-Tech</dd>`:row("Code AS-Tech",s.code)}${row("Adresse",[[s.numero,s.adresse].filter(Boolean).join(" "),s.commune].filter(Boolean).join(", "))}
   ${row("Nom court",s.nom_court)}${me.role==="admin"?row("Parent",s.parent):""}${row("Référence cadastrale",s.ref_cadastrale)}${row("Typologie AS-Tech",tlab(s.typologie))}<dt>ERP</dt><dd>${s.erp?"Oui":"Non"}</dd>
-  ${row("Coordonnées GPS",hasGeo(s)?`${(+s.latitude).toFixed(6)}, ${(+s.longitude).toFixed(6)}${s.gps_precision?` (±${s.gps_precision} m${s.gps_releve_le?", relevé le "+dDay(s.gps_releve_le):""})`:""}`:"")}
+  ${row("Coordonnées GPS",hasGeo(s)?`${(+s.latitude).toFixed(6)}, ${(+s.longitude).toFixed(6)}${s.gps_source?` – position proposée (${GSRC[s.gps_source]}), à confirmer sur place`:""}${s.gps_precision?` (±${s.gps_precision} m${s.gps_releve_le?", relevé le "+dDay(s.gps_releve_le):""})`:""}`:"")}
   ${row("Notes",s.notes)}
   ${row("Dernière modification",s.updated_at?tlTime(s.updated_at)+(s.maj_par_nom?" par "+s.maj_par_nom:""):"")}</dl>
   ${hasGeo(s)?"":'<p class="meta off">Ce site n\'est pas encore localisé.</p>'}
@@ -468,8 +469,42 @@ $("imf").onchange=async e=>{const f=e.target.files[0],m=$("immsg");e.target.valu
  m.style.color=bad.length?"":"var(--ok)";m.innerHTML=`${ins} site(s) créé(s), ${upd} mis à jour.`+(bad.length?`<br>${bad.length} ligne(s) rejetée(s) : ${bad.slice(0,15).map(esc).join(" · ")}${bad.length>15?" …":""}`:"");await load()};
 $("imgeo").onclick=async()=>{const m=$("immsg"),todo=sites.filter(s=>!hasGeo(s)&&(s.adresse||s.commune));let ok=0;m.style.color="";if(!todo.length){m.textContent="Tous les sites ayant une adresse sont déjà localisés.";return}
  for(let i=0;i<todo.length;i++){const s=todo[i];m.textContent=`Géocodage ${i+1}/${todo.length}…`;const r=await geocode([s.numero,s.adresse,s.code_postal,s.commune].filter(Boolean).join(" "));
-  if(r){const {error}=await sb.from("sites").update({latitude:r[0],longitude:r[1],gps_precision:null,gps_releve_le:null,maj_par:me.id,maj_par_nom:nm()}).eq("id",s.id);if(!error)ok++}await new Promise(z=>setTimeout(z,120))}
+  if(r){const {error}=await sb.from("sites").update({latitude:r[0],longitude:r[1],gps_precision:null,gps_releve_le:null,gps_source:"adresse",maj_par:me.id,maj_par_nom:nm()}).eq("id",s.id);if(!error)ok++}await new Promise(z=>setTimeout(z,120))}
  m.style.color="var(--ok)";m.textContent=`${ok} site(s) localisé(s) sur ${todo.length} à partir de l'adresse. Ces positions sont approximatives : elles seront à confirmer lors des visites sur place.`;await load()};
+
+// ===== POSITIONS PROPOSÉES : OpenStreetMap (Nominatim) d'après le nom, sinon Base Adresse Nationale d'après l'adresse =====
+// Règles d'usage de Nominatim : une requête par seconde au plus. Les positions enregistrées gardent le « ? » (gps_source renseigné).
+const PPBOX="3.70,43.73,4.06,43.50",PPSTOP=new Set("TERRAIN TERRAINS DE DU DES LA LE LES L D ET A AU AUX N SALLE COUVERT COUVERTE SYNTHETIQUE STABILISE HERBE GAZON BATIMENT PARC SQUARE JARDIN COMPLEXE SPORTIF SPORTIVE SPORTS SPORT ESPACE CLUB HOUSE MONTPELLIER".split(" "));
+const ppMots=t=>[...new Set(norm(t).toUpperCase().replace(/\([^)]*\)/g," ").split(/[^A-Z0-9]+/).filter(w=>w.length>2&&!PPSTOP.has(w)&&!/^\d+$/.test(w)&&!/^\d+X\d+$/.test(w)))];
+const PPKO=new Set(["highway","place","boundary","landuse","natural","waterway","railway","route"]);
+let PP=[],PPRUN=false,PPMAP=null,PPLAY=null;const zz=ms=>new Promise(r=>setTimeout(r,ms));
+async function ppOsm(s){const mots=ppMots(s.nom);if(!mots.length)return null;
+ const qs=[norm(s.nom).replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim(),mots.join(" ")].filter((q,i,a)=>a.indexOf(q)===i);
+ for(const q of qs){if(!PPRUN)return null;let j=[];try{const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=fr&accept-language=fr&bounded=1&viewbox=${PPBOX}&q=${encodeURIComponent(q+" "+(s.commune||"Montpellier"))}`);j=r.ok?await r.json():[]}catch(_){}await zz(1100);
+  // on retient le premier résultat qui n'est pas une rue ou un quartier et dont le nom partage un mot significatif avec la désignation
+  const f=j.find(x=>!PPKO.has(x.category)&&ppMots(x.name||x.display_name).some(w=>mots.includes(w)));if(f)return{lat:+f.lat,lon:+f.lon,src:"osm",lib:f.display_name}}return null}
+async function ppAdr(s){const q=[s.numero,s.adresse,s.code_postal,s.commune].filter(Boolean).join(" ");if(!s.adresse||q.length<4)return null;
+ try{const r=await fetch("https://api-adresse.data.gouv.fr/search/?limit=1&q="+encodeURIComponent(q));const j=await r.json(),f=j.features&&j.features[0];await zz(150);
+  return f&&f.properties.score>.5?{lat:f.geometry.coordinates[1],lon:f.geometry.coordinates[0],src:"adresse",lib:f.properties.label}:null}catch(_){return null}}
+function ppDraw(){$("pp_rows").innerHTML=PP.map((p,i)=>`<tr data-pp="${i}" style="cursor:pointer"><td><input type="checkbox" data-ppc="${i}"${p.ok?" checked":""}${p.r?"":" disabled"} aria-label="Retenir la proposition"></td><td>${esc(p.s.code||"")}</td><td>${esc(p.s.nom)}</td><td>${p.r?esc(p.r.lib):'<span class="off">Aucune proposition</span>'}</td><td class="nw">${p.r?(p.r.src==="osm"?"OpenStreetMap":"Adresse"):""}</td></tr>`).join("");
+ const n=PP.filter(p=>p.r).length;$("pp_save").classList.toggle("hide",PPRUN||!n);
+ if(!LOK())return;$("pp_map").classList.toggle("hide",!n);if(!n)return;
+ if(!PPMAP){PPMAP=L.map("pp_map");fonds(PPMAP);PPLAY=L.layerGroup().addTo(PPMAP)}PPLAY.clearLayers();const b=[];
+ PP.forEach((p,i)=>{if(!p.r)return;b.push([p.r.lat,p.r.lon]);L.marker([p.r.lat,p.r.lon],{icon:qIcon(p.ok?colOf(p.s):"#9aa0a6",15),title:p.s.nom}).bindTooltip(`${esc(p.s.nom)}<br><small>${p.r.src==="osm"?"OpenStreetMap":"Adresse"}</small>`).on("click",()=>{const r=$("pp_rows").querySelector(`[data-pp="${i}"]`);if(r)r.scrollIntoView({block:"nearest"})}).addTo(PPLAY)});
+ setTimeout(()=>{PPMAP.invalidateSize();if(!PPMAP._fit&&b.length){PPMAP.fitBounds(b,{paddingTopLeft:[30,60],paddingBottomRight:[30,20],maxZoom:16});PPMAP._fit=1}},50)}
+$("pp_go").onclick=async()=>{const todo=sites.filter(s=>s.actif!==false&&!hasGeo(s));if(!todo.length){$("pp_m").textContent="Tous les équipements actifs ont déjà des coordonnées.";return}
+ PP=todo.map(s=>({s,r:null,ok:false}));PPRUN=true;if(PPMAP)PPMAP._fit=0;$("pp_go").disabled=true;$("pp_stop").classList.remove("hide");$("pp_save").classList.add("hide");$("pp_m").style.color="";
+ for(let i=0;i<PP.length&&PPRUN;i++){$("pp_m").textContent=`Recherche ${i+1}/${PP.length} : ${PP[i].s.nom}…`;const p=PP[i];p.r=await ppOsm(p.s)||(PPRUN?await ppAdr(p.s):null);p.ok=!!p.r;if(PPMAP)PPMAP._fit=0;if(i%3===2||i===PP.length-1)ppDraw()}
+ const stop=!PPRUN;PPRUN=false;$("pp_go").disabled=false;$("pp_stop").classList.add("hide");if(PPMAP)PPMAP._fit=0;ppDraw();
+ const no=PP.filter(p=>p.r&&p.r.src==="osm").length,na=PP.filter(p=>p.r&&p.r.src==="adresse").length;
+ $("pp_m").textContent=`${stop?"Recherche arrêtée. ":""}${no+na} proposition(s) sur ${PP.length} équipement(s) : ${no} trouvée(s) par le nom dans OpenStreetMap, ${na} d'après l'adresse. Vérifiez-les sur la carte avant d'enregistrer.`};
+$("pp_stop").onclick=()=>{PPRUN=false;$("pp_m").textContent="Arrêt en cours…"};
+$("pp_rows").onchange=e=>{const c=e.target.closest("[data-ppc]");if(!c)return;PP[+c.dataset.ppc].ok=c.checked;ppDraw()};
+$("pp_rows").onclick=e=>{if(e.target.closest("input"))return;const t=e.target.closest("[data-pp]");if(!t||!PPMAP)return;const p=PP[+t.dataset.pp];if(p.r)PPMAP.setView([p.r.lat,p.r.lon],17)};
+$("pp_all").onchange=e=>{PP.forEach(p=>{if(p.r)p.ok=e.target.checked});ppDraw()};
+$("pp_save").onclick=async()=>{const L2=PP.filter(p=>p.ok&&p.r);if(!L2.length){$("pp_m").textContent="Aucune proposition cochée.";return}if(!confirm(`Enregistrer ${L2.length} position(s) proposée(s) ? Les équipements resteront marqués « ? » jusqu'à leur vérification sur place.`))return;
+ $("pp_save").disabled=true;let ok=0,ko=0;for(const p of L2){const {error}=await sb.from("sites").update({latitude:+p.r.lat.toFixed(7),longitude:+p.r.lon.toFixed(7),gps_precision:null,gps_releve_le:null,gps_source:p.r.src,maj_par:me.id,maj_par_nom:nm()}).eq("id",p.s.id);error?ko++:ok++}
+ $("pp_save").disabled=false;PP=PP.filter(p=>!(p.ok&&p.r));$("pp_m").style.color=ko?"":"var(--ok)";$("pp_m").textContent=`${ok} position(s) enregistrée(s)${ko?`, ${ko} refusée(s)`:""}.`;ppDraw();await load()};
 
 // ===== PARAMÈTRES (admin et responsable de service) =====
 $("adm").onclick=()=>{const op=$("ad").classList.toggle("hide");$("flt").classList.toggle("hide",!op);$("adm").title=op?"Paramètres":"Retour à l'inventaire";render();if(!op){loadAdmin();regRef();regLoad();loadRevoques()}};
@@ -498,7 +533,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.15.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.16.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   {const r=await allRows("suggestions");if(!r.error)o.suggestions=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
@@ -506,7 +541,7 @@ $("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Pr�
 
 // ===== REGISTRE DES MODIFICATIONS (à reporter dans AS-Tech) =====
 const ASTF=[["proprietaire","Gestion"],["code","Code"],["nom","Désignation"],["nom_court","Nom court"],["numero","Numéro(s)"],["adresse","Adresse"],["commune","Ville"],["ref_cadastrale","Référence cadastrale"],["genre","Genre"],["typologie","Usage / Typologie."],["parent","Parent"],["erp","ERP"],["latitude","Latitude"],["longitude","Longitude"]];
-const ASTL=Object.fromEntries(ASTF),SMFL={categorie_site:"Catégorie (SportMap)",secteur:"Secteur (SportMap)",code_postal:"Code postal (SportMap)",usage:"Usage (SportMap)",fonction_comptable:"Fonction comptable (SportMap)",sous_fonction:"Sous-fonction (SportMap)",notes:"Notes (SportMap)",actif:"Révocation",motif_revocation:"Motif de révocation",doublon_de:"Doublon de (code AS-Tech)",verifie_le:"Vérifié sur place le (SportMap)",gps_precision:"Précision GPS en m (SportMap)"};
+const ASTL=Object.fromEntries(ASTF),SMFL={categorie_site:"Catégorie (SportMap)",secteur:"Secteur (SportMap)",code_postal:"Code postal (SportMap)",usage:"Usage (SportMap)",fonction_comptable:"Fonction comptable (SportMap)",sous_fonction:"Sous-fonction (SportMap)",notes:"Notes (SportMap)",actif:"Révocation",motif_revocation:"Motif de révocation",doublon_de:"Doublon de (code AS-Tech)",verifie_le:"Vérifié sur place le (SportMap)",gps_precision:"Précision GPS en m (SportMap)",gps_source:"Position proposée (SportMap)"};
 const RACT={creation:"Création",modification:"Modification",suppression:"Suppression",revocation:"Révocation"};
 const champLab=k=>k?ASTL[k]||SMFL[k]||k:"—";
 function astVal(k,v){if(v==null||v==="")return "";if(k==="proprietaire")return v==="metropole"?"METROPOLE":"VILLE";if(k==="erp")return v===true||v==="true"?"1":"0";
