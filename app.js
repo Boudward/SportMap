@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.17.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.17.1 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -524,8 +524,11 @@ const deDe=id=>DEL.filter(l=>l.site_id===id).map(l=>DEI[l.equip_numero]||{equip_
 const deVal=v=>v==null?"":typeof v==="object"&&!Array.isArray(v)?(v.name||v.label||v.nom||""):Array.isArray(v)?v.join(", "):String(v);
 function dePick(o,...k){for(const x of k){if(o[x]!=null&&deVal(o[x]).trim()!=="")return deVal(o[x]).trim()}return ""}
 function deCoord(o){let c=o.equip_coordonnees??o.coordonnees??o.geo_point_2d??o.equip_coord;let la=null,lo=null;
+ if(typeof c==="string"&&/^\s*[\[{]/.test(c)){try{c=JSON.parse(c)}catch(_){}}   // export CSV : la valeur JSON arrive écrite en texte
+ if(c&&typeof c==="object"&&c.type==="Point"&&Array.isArray(c.coordinates))c={lon:c.coordinates[0],lat:c.coordinates[1]};
  if(c&&typeof c==="object"&&!Array.isArray(c)){la=c.lat;lo=c.lon??c.lng}else if(Array.isArray(c)){la=c[0];lo=c[1]}else if(typeof c==="string"&&c.includes(",")){[la,lo]=c.split(",").map(x=>x.trim())}
  if(la==null){la=o.equip_y??o.latitude;lo=o.equip_x??o.longitude}la=parseFloat(String(la??"").replace(",","."));lo=parseFloat(String(lo??"").replace(",","."));
+ if(isFinite(la)&&isFinite(lo)&&Math.abs(la)<15&&Math.abs(lo)>40)[la,lo]=[lo,la];   // ordre longitude, latitude
  return isFinite(la)&&isFinite(lo)&&Math.abs(la)<=90&&Math.abs(lo)<=180&&(la||lo)?[la,lo]:[null,null]}
 function deNorm(o){const num=dePick(o,"equip_numero","equip_num","numero_equipement");if(!num)return null;
  const insee=dePick(o,"new_code","com_code","inst_com_code","code_insee","insee","equip_com_code"),com=dePick(o,"new_name","com_nom","inst_com_nom","commune","equip_com_nom","inst_commune");
@@ -562,8 +565,13 @@ function deScore(d,s){const dist=L.latLng(d.latitude,d.longitude).distanceTo([+s
  if((d.perimetre==="ville")!==(s.proprietaire==="ville"))sc-=1;return{sc,dist,why:why.join(" · ")}}
 let DEP=[],DEMAP=null,DELAY=null;
 $("de_prop").onclick=()=>{if(!DEOK||!DE.length){$("de_m").textContent="Importez d'abord Data ES.";return}const lies=new Set(DEL.map(l=>l.equip_numero)),cand=sites.filter(s=>s.actif!==false&&hasGeo(s));
- DEP=DE.filter(d=>d.present!==false&&d.perimetre!=="autre"&&!lies.has(d.equip_numero)&&d.latitude!=null).map(d=>{let best=null;cand.forEach(s=>{const r=deScore(d,s);if(r&&(!best||r.sc>best.sc||(r.sc===best.sc&&r.dist<best.dist)))best={s,...r}});return best&&best.sc>=3?{d,...best,ok:best.sc>=5}:null}).filter(Boolean).sort((a,b)=>b.sc-a.sc);
- $("de_m").style.color="";$("de_m").textContent=DEP.length?`${DEP.length} rapprochement(s) proposé(s). Les plus sûrs sont cochés ; vérifiez les autres avant d'enregistrer.`:"Aucune nouvelle proposition.";deDraw()};
+ DEP=DE.filter(d=>d.present!==false&&d.perimetre!=="autre"&&!lies.has(d.equip_numero)&&d.latitude!=null).map(d=>{let best=null;cand.forEach(s=>{const r=deScore(d,s);if(r&&(!best||r.sc>best.sc||(r.sc===best.sc&&r.dist<best.dist)))best={s,...r}});return best&&best.sc>=2?{d,...best,ok:best.sc>=5}:null}).filter(Boolean).sort((a,b)=>b.sc-a.sc);
+ // Diagnostic quand rien n'est proposé : on dit pourquoi
+ const P=DE.filter(d=>d.present!==false),per=P.filter(d=>d.perimetre!=="autre"),nl=per.filter(d=>!lies.has(d.equip_numero)),sg=nl.filter(d=>d.latitude==null),
+  loin=nl.filter(d=>d.latitude!=null&&!cand.some(s=>L.latLng(d.latitude,d.longitude).distanceTo([+s.latitude,+s.longitude])<=200)).length;
+ const why=!P.length?"la copie Data ES est vide : relancez l'import.":!per.length?`aucun des ${P.length} équipements importés n'est classé Ville ou Métropole : ouvrez « Types de propriétaire trouvés » et envoyez ce détail à l'équipe qui maintient l'appli.`:!nl.length?"tous les équipements Data ES du périmètre sont déjà rapprochés.":
+  `sur ${nl.length} équipement(s) Data ES du périmètre non rapprochés, ${sg.length} n'ont pas de coordonnées${sg.length===nl.length?" (réimportez le fichier : cette version lit mieux les coordonnées)":""}, ${loin} n'ont aucun équipement SportMap à moins de 200 m, ${nl.length-sg.length-loin} ont un équipement proche mais trop peu d'indices communs (à rapprocher depuis la fiche).`;
+ $("de_m").style.color="";$("de_m").textContent=DEP.length?`${DEP.length} rapprochement(s) proposé(s). Les plus sûrs sont cochés ; vérifiez les autres avant d'enregistrer.`:"Aucune nouvelle proposition : "+why;deDraw()};
 function deDraw(){$("de_rows").innerHTML=DEP.map((p,i)=>`<tr data-dp="${i}" style="cursor:pointer"><td><input type="checkbox" data-dpc="${i}"${p.ok?" checked":""} aria-label="Valider ce rapprochement"></td><td><a href="${DEFICHE(p.d.equip_numero)}" target="_blank" rel="noopener">${esc(p.d.equip_numero)}</a><br><b>${esc(p.d.equip_nom||"")}</b><br><small class="meta">${esc([p.d.type_nom,p.d.inst_nom].filter(Boolean).join(" · "))}</small></td><td>${esc(p.s.code||"")}<br><b>${esc(p.s.nom)}</b><br><small class="meta">${esc(SCAT[p.s.categorie_site]||"")}</small></td><td><small>${esc(p.why)}</small></td></tr>`).join("");
  $("de_save").classList.toggle("hide",!DEP.length);$("de_map").classList.toggle("hide",!DEP.length||!LOK());if(!DEP.length||!LOK())return;
  if(!DEMAP){DEMAP=L.map("de_map");fonds(DEMAP);DELAY=L.layerGroup().addTo(DEMAP)}DELAY.clearLayers();const b=[];
@@ -618,7 +626,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.17.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.17.1",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   for(const t of ["suggestions","dataes","site_dataes"]){const r=await allRows(t,t==="dataes"?"equip_numero":t==="site_dataes"?"site_id":"id");if(!r.error)o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);

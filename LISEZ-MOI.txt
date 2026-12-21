@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.17.0 (20/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.17.1 (21/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -133,3 +133,5 @@ Version 1.17.0 (20/12/2026) : Data ES (ministère des Sports), étape 1. Paramè
   Métropole sur ses 31 communes ; rapprochements proposés (distance, catégorie, nom) et validés par l'admin ou le responsable
   de service ; codes Data ES affichés dans la fiche, ajout ou retrait d'un rapprochement depuis la fiche.
   Étapes suivantes prévues : état et révocation par base, export des modifications à reporter dans Data ES.
+Version 1.17.1 (21/12/2026) : Data ES : coordonnées lues aussi quand l'export CSV les écrit en JSON ({"lon":…,"lat":…}) ou dans
+  l'ordre longitude, latitude ; « Proposer des rapprochements » explique pourquoi rien n'est proposé ; propositions plus larges.
