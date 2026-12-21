@@ -577,7 +577,7 @@ function deDraw(){$("de_rows").innerHTML=DEP.map((p,i)=>`<tr data-dp="${i}" styl
  if(!DEMAP){DEMAP=L.map("de_map");fonds(DEMAP);DELAY=L.layerGroup().addTo(DEMAP)}DELAY.clearLayers();const b=[];
  DEP.forEach((p,i)=>{const a=[p.d.latitude,p.d.longitude],z=[+p.s.latitude,+p.s.longitude];b.push(a,z);L.polyline([a,z],{color:p.ok?"#1a73e8":"#9aa0a6",weight:2,dashArray:p.ok?null:"4 4"}).addTo(DELAY);
   L.circleMarker(a,{radius:6,color:"#fff",weight:2,fillColor:"#e37400",fillOpacity:1}).bindTooltip(`Data ES : ${esc(p.d.equip_nom||p.d.equip_numero)}`).on("click",()=>{const r=$("de_rows").querySelector(`[data-dp="${i}"]`);if(r)r.scrollIntoView({block:"nearest"})}).addTo(DELAY);
-  L.circleMarker(z,{radius:6,color:"#fff",weight:2,fillColor:colOf(p.s),fillOpacity:1}).bindTooltip(`SportMap : ${esc(p.s.nom)}`).addTo(DELAY)});
+  L.circleMarker(z,{radius:7,color:"#fff",weight:2,fillColor:colOf(p.s),fillOpacity:1}).bindTooltip(`SportMap : ${esc(p.s.nom)}<br><small>Touchez pour ouvrir la fiche</small>`).on("click",()=>openFi(p.s.id)).addTo(DELAY)});
  setTimeout(()=>{DEMAP.invalidateSize();if(!DEMAP._fit){DEMAP.fitBounds(b,{padding:[30,30],maxZoom:17});DEMAP._fit=1}},50)}
 $("de_rows").onchange=e=>{const c=e.target.closest("[data-dpc]");if(c){DEP[+c.dataset.dpc].ok=c.checked;deDraw()}};
 $("de_rows").onclick=e=>{if(e.target.closest("input,a"))return;const t=e.target.closest("[data-dp]");if(!t||!DEMAP)return;const p=DEP[+t.dataset.dp];DEMAP.fitBounds([[p.d.latitude,p.d.longitude],[+p.s.latitude,+p.s.longitude]],{padding:[60,60],maxZoom:18})};
