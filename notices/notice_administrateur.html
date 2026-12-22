@@ -8,7 +8,7 @@ blockquote{margin:12px 0;padding:8px 14px;border-left:4px solid var(--warn);back
 @media(max-width:600px){main{margin:0;padding:16px;border:0}}@media print{header,footer{display:none}body{background:#fff}main{border:0}}</style></head>
 <body><header><a href="../index.html">← Retour à l'application</a></header><main>
 <h1>Notice d'utilisation – Administrateur et responsable de service</h1>
-<p><em>Application « Inventaire des sites » · version 1.17.1</em></p>
+<p><em>Application « Inventaire des sites » · version 1.18.0</em></p>
 <h2>Votre rôle</h2>
 <p>Vous disposez des droits des référents techniques (voir leur notice) et, en plus, du bouton <strong>Paramètres</strong> (clé, en haut à droite). Le <strong>responsable de service technique</strong> y accède à l'import des sites ; l'<strong>administrateur</strong> à l'ensemble des réglages.</p>
 <h2>Se connecter</h2>
@@ -35,6 +35,7 @@ blockquote{margin:12px 0;padding:8px 14px;border-left:4px solid var(--warn);back
 <h2>Reporter les modifications dans AS-Tech</h2>
 <p>Depuis la base de référence, chaque modification d'un site est enregistrée automatiquement, avec sa date et son heure, le code du bien, l'ancienne et la nouvelle valeur et le nom de son auteur. Ouvrez <strong>Paramètres &gt; Modifications à reporter dans AS-Tech</strong> :</p>
 <ol><li>Choisissez au besoin une période, puis <strong>Afficher</strong>. Par défaut, la liste montre les modifications pas encore reportées, sur les seuls champs qui existent dans AS-Tech.</li>
+<li><strong>Export AS-Tech : champs modifiés seuls</strong> : même présentation que l'export AS-Tech d'origine, une ligne par bien ; le code est toujours rempli, les autres cases seulement quand elles ont changé (une case modifiée devenue vide reste vide : la colonne <em>Champs modifiés</em> le précise). Les créations ont toutes leurs cases remplies, les révocations leur motif.</li>
 <li><strong>Export pour AS-Tech</strong> : une ligne par bien modifié, avec les valeurs actuelles dans les colonnes de l'export AS-Tech (Gestion, Code, Désignation, Numéro(s), Adresse, Ville, Référence cadastrale, Genre, Usage / Typologie., Parent, ERP, Latitude, Longitude), et la liste des champs modifiés. <strong>Export détaillé</strong> : une ligne par champ modifié, avec l'ancienne et la nouvelle valeur.</li>
 <li>Une fois les modifications saisies dans AS-Tech, cliquez sur <strong>Marquer comme reportées dans AS-Tech</strong> : elles disparaissent de la liste « pas encore reportées », mais restent dans le registre.</li></ol>
 <p>Le registre ne peut être ni modifié ni effacé, même par l'administrateur.</p>
@@ -51,8 +52,16 @@ blockquote{margin:12px 0;padding:8px 14px;border-left:4px solid var(--warn);back
 <li>Le périmètre retenu : équipements de la <strong>Ville</strong> sur Montpellier, équipements de la <strong>Métropole</strong> sur ses 31 communes. Le détail « Types de propriétaire trouvés » montre comment chaque type a été classé.</li>
 <li><strong>Proposer des rapprochements</strong> associe chaque équipement Data ES du périmètre à l'équipement SportMap le plus probable (distance, catégorie, mots du nom). Les plus sûrs sont cochés ; contrôlez les autres sur la carte (trait entre les deux points), puis <strong>Enregistrer les rapprochements cochés</strong>.</li>
 <li>Dans la fiche d'un équipement, la rubrique <strong>Data ES</strong> liste les codes rapprochés (lien vers la fiche nationale) ; vous pouvez en ajouter (code saisi ou équipement proche proposé) ou en retirer (✕). Un équipement SportMap peut correspondre à plusieurs équipements Data ES.</li></ul>
+<h2>Data ES : base corrigée et corrections à saisir</h2>
+<p>Dans <strong>Paramètres &gt; Data ES : base corrigée et corrections à saisir</strong>, l'appli compare Data ES à SportMap et indique pour chaque équipement :</p>
+<ul><li><strong>À modifier</strong> : position relevée ou vérifiée sur place à plus de 25 m de celle de Data ES, propriétaire (Ville ou Métropole) ou commune différents ;</li>
+<li><strong>À supprimer</strong> : équipement rapproché d'un bien révoqué comme « équipement supprimé », ou équipement sans équivalent pour lequel vous avez choisi « Supprimer » (avec son motif) ;</li>
+<li><strong>À créer</strong> : équipement SportMap actif sans équivalent dans Data ES (choisissez « Ne pas déclarer » s'il n'a pas à y figurer) ;</li>
+<li><strong>À examiner</strong> : équipement Data ES sans équivalent dans SportMap, sans décision ; choisissez « Supprimer » (n'existe plus, pas à la Ville ni à la Métropole, doublon dans Data ES) ou « Conserver tel quel », ou rapprochez-le depuis la fiche de l'équipement SportMap ;</li>
+<li><strong>Inchangé</strong> : rien à corriger (un bien révoqué « hors périmètre Pôle Sport » reste dans Data ES).</li></ul>
+<p>La carte montre ces équipements avec la couleur de leur action (un trait relie l'ancienne et la nouvelle position) ; touchez un point pour ouvrir la fiche SportMap. <strong>Exporter les lignes affichées</strong> produit un tableau à une ligne par champ à corriger (valeur actuelle dans Data ES, valeur corrigée, code AS-Tech) pour la saisie sur equipements.sports.gouv.fr. Une fois la saisie faite, <strong>Marquer les corrections affichées comme saisies</strong> les retire de la liste « Corrections à saisir » ; si une correction change ensuite, elle y revient.</p>
 <h2>Positions proposées</h2>
 <p>Dans <strong>Paramètres &gt; Positions proposées pour les équipements non localisés</strong>, <strong>Chercher des propositions</strong> recherche chaque équipement actif sans coordonnées par son nom dans OpenStreetMap, sinon par son adresse (environ deux secondes par équipement). Les propositions s'affichent sur une carte et dans un tableau : touchez une ligne pour centrer la carte, décochez les propositions fausses, puis <strong>Enregistrer les propositions cochées</strong>. Ces équipements restent marqués <strong>« ? »</strong> ; leur fiche indique « position proposée, à confirmer sur place » et la liste « ≈ proposée ». La mention disparaît dès que la position est relevée ou corrigée.</p>
 <h2>Problèmes et suggestions</h2>
 <p>Tout utilisateur actif peut envoyer un message avec le bouton <strong>ampoule</strong>. Vous seul les consultez, dans la même fenêtre : onglets <strong>Problèmes</strong> (visible tant qu'un problème n'est pas traité ; l'ampoule devient alors orange et clignote), <strong>Suggestions reçues</strong> et <strong>Traitées</strong>. Pour chaque message, choisissez la priorité (haute, normale, basse), cochez <strong>Traité</strong>, corrigez-le (✎) ou supprimez-le. Les messages sont inclus dans la sauvegarde.</p>
-</main><footer>Inventaire des sites – version 1.17.1 – 18/12/2026</footer></body></html>
+</main><footer>Inventaire des sites – version 1.18.0 – 18/12/2026</footer></body></html>

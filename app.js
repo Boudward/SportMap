@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.17.1 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.18.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -178,20 +178,30 @@ let NPH={};
 $("rfr").onclick=load;
 
 // ===== FILTRES, LISTE, CARTE =====
-function fillFilters(){const keep=["f_p","f_c"].map(i=>$(i).value);
- $("f_p").innerHTML=opts(SPROP,"Ville et Métropole");$("f_c").innerHTML=opts(SCAT,"Toutes");
+// Filtres à choix multiples : une liste de cases à cocher ; rien de coché = pas de filtre
+const MSALL={f_p:"Ville et Métropole",f_c:"Toutes",f_v:"Tous (hors révoqués)",f_e:"Tous",f_t:"Toutes"},MSLAB={};
+function msFill(id,items){const keep=new Set(msVals(id));MSLAB[id]=Object.fromEntries(items);
+ $(id).querySelector(".msl").innerHTML=items.map(([v,l])=>`<label class="ck"><input type="checkbox" value="${esc(v)}"${keep.has(v)?" checked":""}> ${esc(l)}</label>`).join("")+'<button type="button" class="lnk msx">Tout décocher</button>';msSum(id)}
+const msVals=id=>[...$(id).querySelectorAll(".msl input:checked")].map(i=>i.value);
+function msSum(id){const v=msVals(id);$(id+"_s").textContent=!v.length?MSALL[id]:v.length===1?MSLAB[id][v[0]]:`${v.length} sélectionnés`;$(id).classList.toggle("on",!!v.length)}
+["f_p","f_c","f_v","f_e","f_t"].forEach(id=>{const d=$(id);d.addEventListener("change",()=>{msSum(id);render()});d.addEventListener("click",e=>{if(e.target.closest(".msx")){d.querySelectorAll(".msl input").forEach(i=>i.checked=false);msSum(id);render()}})});
+document.addEventListener("click",e=>document.querySelectorAll("details.ms[open]").forEach(d=>{if(!d.contains(e.target))d.open=false}));
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll("details.ms[open]").forEach(d=>{d.open=false;d.querySelector("summary").focus()})});
+msFill("f_v",[["non","À vérifier"],["oui","Vérifiés"],["gps","Sans coordonnées GPS"],["prov","À créer dans AS-Tech"],["rev","Révoqués"]]);msFill("f_e",[["oui","ERP"],["non","Non ERP"]]);
+function fillFilters(){
+ msFill("f_p",Object.entries(SPROP));msFill("f_c",Object.entries(SCAT));
  const com=[...new Set(sites.map(s=>s.commune).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
  $("dlCom").innerHTML=com.map(c=>`<option value="${esc(c)}">`).join("");
  $("dlPar").innerHTML=[...new Set(sites.map(s=>s.parent).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr")).map(c=>`<option value="${esc(c)}">`).join("");
  const dl=(id,k)=>$(id).innerHTML=[...new Set(sites.map(s=>s[k]).filter(Boolean))].sort().map(c=>`<option value="${esc(c)}">`).join("");
- const kt=$("f_t").value,hl=[...new Set(sites.map(s=>s.typologie).filter(c=>c&&!TYPO.some(t=>t.code===c)))].sort();
- $("f_t").innerHTML='<option value="">Toutes</option>'+TYPO.map(t=>`<option value="${esc(t.code)}">${esc(t.designation)}</option>`).join("")+hl.map(c=>`<option value="${esc(c)}">${esc(c)} (hors liste)</option>`).join("")+'<option value="-">Sans typologie</option>';$("f_t").value=kt;
- ["f_p","f_c"].forEach((i,n)=>$(i).value=keep[n])}
-["f_q","f_p","f_c","f_v","f_e","f_t"].forEach(i=>$(i).addEventListener("input",render));
-function filtered(){const q=norm($("f_q").value),ty=$("f_t").value,e=$("f_e").value,p=$("f_p").value,c=$("f_c").value,v=$("f_v").value;
- let r=sites.filter(s=>v==="rev"?s.actif===false:s.actif!==false).filter(s=>(!p||(p==="-"?!s.proprietaire:s.proprietaire===p))&&(!ty||(ty==="-"?!s.typologie:s.typologie===ty))&&(!c||s.categorie_site===c)
-  &&(!v||v==="rev"||(v==="oui"?!!s.verifie_le:v==="non"?!s.verifie_le:v==="prov"?isProv(s.code):!hasGeo(s)))
-  &&(!e||(e==="oui")===!!s.erp)
+ const hl=[...new Set(sites.map(s=>s.typologie).filter(c=>c&&!TYPO.some(t=>t.code===c)))].sort();
+ msFill("f_t",[...TYPO.map(t=>[t.code,t.designation]),...hl.map(c=>[c,c+" (hors liste)"]),["-","Sans typologie"]])}
+$("f_q").addEventListener("input",render);
+function filtered(){const q=norm($("f_q").value),T=msVals("f_t"),E=msVals("f_e"),P=msVals("f_p"),C=msVals("f_c"),V=msVals("f_v");
+ // Vérification : les choix cochés s'additionnent (« ou ») ; les révoqués n'apparaissent que si « Révoqués » est coché
+ const vok=s=>!V.length?s.actif!==false:V.some(v=>v==="rev"?s.actif===false:s.actif!==false&&(v==="oui"?!!s.verifie_le:v==="non"?!s.verifie_le:v==="prov"?isProv(s.code):!hasGeo(s)));
+ let r=sites.filter(vok).filter(s=>(!P.length||P.some(p=>p==="-"?!s.proprietaire:s.proprietaire===p))&&(!T.length||T.some(t=>t==="-"?!s.typologie:s.typologie===t))&&(!C.length||C.includes(s.categorie_site))
+  &&(!E.length||E.some(e=>(e==="oui")===!!s.erp))
   &&(!q||norm([s.nom,s.nom_court,s.code,s.numero,s.adresse,s.commune,s.ref_cadastrale,s.typologie,tlab(s.typologie),SCAT[s.categorie_site]].join(" ")).includes(q)));
  r.forEach(s=>s._d=POS&&hasGeo(s)?km(POS,[+s.latitude,+s.longitude]):Infinity);
  const k=SORT.k,d=SORT.d,val=s=>k==="erp"?(s.erp?"0":"1"):k==="dist"?s._d:k==="cat"?SCAT[s.categorie_site]||"":k==="verif"?s.verifie_le||"":String(s[k]??"");
@@ -518,7 +528,7 @@ const DEPER={ville:"Ville de Montpellier",metropole:"Métropole",autre:"Hors pé
 let DE=[],DEL=[],DEI={},DEOK=false;   // DE : copie Data ES (sans le brut) ; DEL : rapprochements ; DEI : index par code
 async function deLoad(){const c="equip_numero,inst_numero,equip_nom,inst_nom,type_nom,famille,prop_type,prop_nom,commune,code_insee,code_postal,adresse,latitude,longitude,acces_libre,maj_date,perimetre,present,importe_le";
  let r=[];for(let i=0;;i+=1000){const {data,error}=await sb.from("dataes").select(c).order("equip_numero").range(i,i+999);if(error){DEOK=false;DE=[];DEL=[];DEI={};return}r=r.concat(data);if(data.length<1000)break}
- const l=await sb.from("site_dataes").select("*");DE=r;DEL=l.error?[]:l.data||[];DEI=Object.fromEntries(DE.map(d=>[d.equip_numero,d]));DEOK=true}
+ const l=await sb.from("site_dataes").select("*"),u=await sb.from("dataes_suivi").select("*");DE=r;DEL=l.error?[]:l.data||[];SU=u.error?{}:Object.fromEntries((u.data||[]).map(x=>[x.cle,x]));DEI=Object.fromEntries(DE.map(d=>[d.equip_numero,d]));DEOK=true}
 const deDe=id=>DEL.filter(l=>l.site_id===id).map(l=>DEI[l.equip_numero]||{equip_numero:l.equip_numero});
 // Lecture d'un enregistrement Data ES quel que soit le format (API JSON, export JSON ou CSV) : on essaie plusieurs noms de champs
 const deVal=v=>v==null?"":typeof v==="object"&&!Array.isArray(v)?(v.name||v.label||v.nom||""):Array.isArray(v)?v.join(", "):String(v);
@@ -599,8 +609,70 @@ function deFiche(s){const el=$("fdes");if(!el)return;if(!DEOK){el.innerHTML="";r
  $("de_add").onclick=()=>lier($("de_c").value);el.querySelectorAll("[data-dea]").forEach(b=>b.onclick=()=>lier(b.dataset.dea));
  el.querySelectorAll("[data-deu]").forEach(b=>b.onclick=async()=>{if(!confirm("Retirer ce rapprochement avec Data ES ?"))return;const {error}=await sb.from("site_dataes").delete().eq("site_id",s.id).eq("equip_numero",b.dataset.deu);if(error){alert(errMsg(error));return}await deLoad();deFiche(s)})}
 
+// ===== DATA ES – étape 2 : base corrigée (ce que Data ES devrait contenir) et suivi de la saisie manuelle =====
+// Actions : modifier (position relevée, propriétaire, commune), supprimer (équipement supprimé dans AS-Tech, ou décision),
+// créer (équipement SportMap actif sans équivalent), à examiner (Data ES sans équivalent, sans décision), inchangé.
+const DCA={modifier:["À modifier","#e37400"],supprimer:["À supprimer","#d93025"],creer:["À créer","#188038"],examiner:["À examiner","#80868b"],inchange:["Inchangé","#1a73e8"],ne_pas_creer:["Ne pas déclarer","#bdc1c6"]};
+const DCMOT=["N'existe plus","Pas à la Ville ni à la Métropole","Doublon dans Data ES"],DCPROP={ville:"Commune – Ville de Montpellier",metropole:"EPCI – Montpellier Méditerranée Métropole"};
+let SU={},DCR=[],DCMAP=null,DCLAY=null;
+const fiable=s=>hasGeo(s)&&!s.gps_source&&(s.verifie_le||s.gps_releve_le);
+const ll6=(a,b)=>a==null||b==null?"":`${(+a).toFixed(6)}, ${(+b).toFixed(6)}`;
+function dcCalc(){const lk={},sl=new Set();DEL.forEach(l=>{(lk[l.equip_numero]=lk[l.equip_numero]||[]).push(l.site_id);sl.add(l.site_id)});const R=[];
+ DE.filter(d=>d.present!==false).forEach(d=>{const ss=(lk[d.equip_numero]||[]).map(id=>sites.find(s=>s.id===id)).filter(Boolean),u=SU[d.equip_numero]||{};
+  if(!ss.length&&d.perimetre==="autre")return;
+  const r={cle:d.equip_numero,d,ss,ch:[],motif:"",rem:"",lat:d.latitude,lon:d.longitude};
+  if(ss.length){const act=ss.filter(s=>s.actif!==false);
+   if(!act.length){const m=ss.map(s=>s.motif_revocation);
+    if(m.includes("supprime")){r.a="supprimer";r.motif="Équipement supprimé (révoqué dans AS-Tech)"}
+    else if(m.every(x=>x==="doublon")){r.a="examiner";r.rem=`Révoqué pour doublon dans AS-Tech (${ss.map(motifTxt).join(", ")}) : rapprochez l'équipement conservé`}
+    else{r.a="inchange";r.rem="Révoqué dans AS-Tech : "+ss.map(motifTxt).join(", ")}}
+   else{const sp=act.find(fiable),s0=act[0];
+    if(sp){const dist=d.latitude==null?null:L.latLng(d.latitude,d.longitude).distanceTo([+sp.latitude,+sp.longitude]);
+     if(dist==null||dist>25){r.ch.push(["Coordonnées",ll6(d.latitude,d.longitude)||"(aucune)",ll6(sp.latitude,sp.longitude),dist==null?"":`écart ${Math.round(dist)} m`]);r.nlat=+sp.latitude;r.nlon=+sp.longitude}}
+    const want=s0.proprietaire==="metropole"?"metropole":"ville";if(d.perimetre!==want)r.ch.push(["Propriétaire",[d.prop_type,d.prop_nom].filter(Boolean).join(" – ")||"(non renseigné)",DCPROP[want],""]);
+    if(s0.commune&&d.commune&&norm(s0.commune).replace(/[^a-z]/g,"")!==norm(d.commune).replace(/[^a-z]/g,""))r.ch.push(["Commune",d.commune,s0.commune,""]);
+    r.a=r.ch.length?"modifier":"inchange"}}
+  else if(u.decision==="supprimer"){r.a="supprimer";r.motif=u.motif||""}
+  else if(u.decision==="conserver"){r.a="inchange";r.rem="Conservé sans équivalent SportMap"}
+  else r.a="examiner";
+  R.push(r)});
+ sites.filter(s=>s.actif!==false&&!sl.has(s.id)).forEach(s=>{const u=SU["S"+s.id]||{};
+  R.push({cle:"S"+s.id,d:null,ss:[s],a:u.decision==="ne_pas_creer"?"ne_pas_creer":"creer",motif:"",rem:hasGeo(s)&&!fiable(s)?"Position à confirmer sur place":"",lat:hasGeo(s)?+s.latitude:null,lon:hasGeo(s)?+s.longitude:null,
+   ch:[["Nom",""],["Type",SCAT[s.categorie_site]||""],["Adresse",[s.numero,s.adresse].filter(Boolean).join(" ")],["Commune",s.commune||""],["Coordonnées",hasGeo(s)?ll6(s.latitude,s.longitude):""],["Propriétaire",DCPROP[s.proprietaire==="metropole"?"metropole":"ville"]]].map(([c,v])=>[c,"",c==="Nom"?s.nom:v,""]).filter(x=>x[2])})});
+ R.forEach(r=>{r.sig=JSON.stringify([r.a,r.ch.map(c=>[c[0],c[2]]),r.motif]);const u=SU[r.cle];r.saisi=u&&u.saisie_sig===r.sig?u.saisie_le:null});
+ DCR=R;return R}
+const dcAfaire=r=>["modifier","supprimer","creer"].includes(r.a)&&!r.saisi;
+function dcVue(){const f=$("dc_f").value,q=norm($("dc_q").value||"");return DCR.filter(r=>(f==="afaire"?dcAfaire(r):f==="tous"?true:r.a===f)&&(!q||norm([r.cle,r.d&&r.d.equip_nom,r.d&&r.d.inst_nom,r.d&&r.d.commune,...r.ss.map(s=>s.nom+" "+(s.code||""))].join(" ")).includes(q)))}
+function dcDraw(){if(!DEOK){$("dc_n").textContent="";return}dcCalc();const V=dcVue(),n=k=>DCR.filter(r=>r.a===k).length,a=DCR.filter(dcAfaire).length;
+ $("dc_n").innerHTML=`<b>${a}</b> correction(s) à saisir dans Data ES · ${n("modifier")} à modifier · ${n("supprimer")} à supprimer · ${n("creer")} à créer · ${n("examiner")} à examiner · ${n("inchange")} inchangé(s)${n("ne_pas_creer")?` · ${n("ne_pas_creer")} à ne pas déclarer`:""} — ${V.length} ligne(s) affichée(s)`;
+ const dec=r=>{if(r.d&&!r.ss.length){const u=SU[r.cle]||{},v=u.decision==="supprimer"?"sup:"+(u.motif||""):u.decision||"";return `<select data-dcd="${esc(r.cle)}" aria-label="Décision"><option value="">— À examiner —</option>${DCMOT.map(m=>`<option value="sup:${esc(m)}"${v==="sup:"+m?" selected":""}>Supprimer : ${esc(m)}</option>`).join("")}${u.decision==="supprimer"&&!DCMOT.includes(u.motif)?`<option value="sup:${esc(u.motif||"")}" selected>Supprimer : ${esc(u.motif||"")}</option>`:""}<option value="conserver"${v==="conserver"?" selected":""}>Conserver tel quel</option></select>`}
+  if(!r.d)return `<select data-dcd="${esc(r.cle)}" aria-label="Décision"><option value="">Créer dans Data ES</option><option value="ne_pas_creer"${r.a==="ne_pas_creer"?" selected":""}>Ne pas déclarer</option></select>`;return ""};
+ $("dc_rows").innerHTML=V.slice(0,500).map((r,i)=>`<tr data-dci="${esc(r.cle)}"><td class="nw"><span class="tag" style="background:${DCA[r.a][1]};color:#fff">${DCA[r.a][0]}</span></td>
+  <td>${r.d?`<a href="${DEFICHE(r.d.equip_numero)}" target="_blank" rel="noopener">${esc(r.d.equip_numero)}</a><br><b>${esc(r.d.equip_nom||"")}</b><br><small class="meta">${esc([r.d.type_nom,r.d.inst_nom,r.d.commune].filter(Boolean).join(" · "))}</small>`:'<span class="meta">—</span>'}</td>
+  <td>${r.ss.map(s=>`<button type="button" class="lnk" data-dco="${s.id}">${esc(s.code||"")} ${esc(s.nom)}</button>`).join("<br>")||'<span class="meta">—</span>'}</td>
+  <td>${r.ch.map(c=>`<div><b>${esc(c[0])}</b> : ${c[1]?`<s>${esc(c[1])}</s> → `:""}${esc(c[2])}${c[3]?` <small class="meta">(${esc(c[3])})</small>`:""}</div>`).join("")}${r.motif?`<div><b>Motif</b> : ${esc(r.motif)}</div>`:""}${r.rem?`<div class="meta">${esc(r.rem)}</div>`:""}</td>
+  <td>${dec(r)}</td><td class="nw">${r.saisi?dDay(r.saisi):""}</td></tr>`).join("")+(V.length>500?`<tr><td colspan="6" class="meta">… ${V.length-500} ligne(s) de plus : affinez le filtre ou exportez.</td></tr>`:"");
+ if(!LOK())return;$("dc_map").classList.toggle("hide",!V.length);if(!V.length)return;if(!DCMAP){DCMAP=L.map("dc_map");fonds(DCMAP);DCLAY=L.layerGroup().addTo(DCMAP)}DCLAY.clearLayers();const b=[];
+ V.forEach(r=>{if(r.lat==null&&r.nlat==null)return;const p=r.nlat!=null?[r.nlat,r.nlon]:[r.lat,r.lon];b.push(p);if(r.nlat!=null&&r.lat!=null)L.polyline([[r.lat,r.lon],p],{color:DCA.modifier[1],weight:2,dashArray:"4 4"}).addTo(DCLAY);
+  L.circleMarker(p,{radius:r.a==="inchange"?4:7,color:"#fff",weight:2,fillColor:DCA[r.a][1],fillOpacity:1}).bindTooltip(`<b>${DCA[r.a][0]}</b><br>${esc(r.d?r.d.equip_nom||r.d.equip_numero:r.ss[0].nom)}${r.ss.length?"<br><small>Touchez pour ouvrir la fiche SportMap</small>":""}`).on("click",()=>{if(r.ss.length)openFi(r.ss[0].id);else{const t=$("dc_rows").querySelector(`[data-dci="${CSS.escape(r.cle)}"]`);if(t)t.scrollIntoView({block:"nearest"})}}).addTo(DCLAY)});
+ setTimeout(()=>{DCMAP.invalidateSize();if(b.length&&!DCMAP._fit){DCMAP.fitBounds(b,{padding:[30,30],maxZoom:16});DCMAP._fit=1}},50)}
+["dc_f","dc_q"].forEach(i=>$(i).addEventListener("input",()=>{if(DCMAP)DCMAP._fit=0;dcDraw()}));$("dcdet").addEventListener("toggle",()=>{if($("dcdet").open)dcDraw()});
+$("dc_rows").onclick=e=>{const b=e.target.closest("[data-dco]");if(b)openFi(+b.dataset.dco)};
+$("dc_rows").onchange=async e=>{const c=e.target.closest("[data-dcd]");if(!c)return;const v=c.value,k=c.dataset.dcd;
+ let row={cle:k,decision:null,motif:null,maj_par:me.id,maj_par_nom:nm(),maj_le:new Date().toISOString()};if(v.startsWith("sup:")){row.decision="supprimer";row.motif=v.slice(4)}else if(v)row.decision=v;
+ const {error}=await sb.from("dataes_suivi").upsert(row,{onConflict:"cle"});if(error){alert(errMsg(error));return}SU[k]={...(SU[k]||{}),...row};dcDraw()};
+$("dc_x").onclick=()=>{const V=dcVue();if(!V.length){$("dc_m").textContent="Aucune ligne à exporter.";return}const lines=[];
+ V.forEach(r=>{const base=[DCA[r.a][0],r.d?r.d.equip_numero:"",r.d?r.d.inst_numero||"":"",r.d?r.d.inst_nom||"":"",r.d?r.d.equip_nom||"":"",r.d?r.d.type_nom||"":"",r.d?r.d.commune||"":(r.ss[0].commune||"")],as=r.ss.map(s=>s.code||"").join(", "),nm2=r.ss.map(s=>s.nom).join(" / "),mr=[r.motif,r.rem].filter(Boolean).join(" ; ");
+  if(r.ch.length)r.ch.forEach(c=>lines.push([...base,c[0],c[1],c[2],as,nm2,[c[3],mr].filter(Boolean).join(" ; "),r.saisi?dDay(r.saisi):""]));else lines.push([...base,"","","",as,nm2,mr,r.saisi?dDay(r.saisi):""])});
+ csvDl(`Data_ES_corrections_${today()}.csv`,["Action","Code équipement Data ES","Code installation","Installation","Équipement","Type","Commune","Champ","Valeur actuelle dans Data ES","Valeur corrigée","Code(s) AS-Tech","Désignation SportMap","Motif / remarque","Saisi dans Data ES le"],lines);$("dc_m").style.color="";$("dc_m").textContent=`${V.length} équipement(s) exporté(s) (${lines.length} ligne(s)).`};
+$("dc_mk").onclick=async()=>{const V=dcVue().filter(dcAfaire);if(!V.length){$("dc_m").textContent="Aucune correction à saisir parmi les lignes affichées.";return}
+ if(!confirm(`Marquer ${V.length} correction(s) comme saisie(s) dans Data ES ? Elles ne seront plus proposées tant qu'elles ne changent pas.`))return;const now=new Date().toISOString();
+ const rows=V.map(r=>({cle:r.cle,saisie_le:now,saisie_sig:r.sig,maj_par:me.id,maj_par_nom:nm(),maj_le:now}));
+ for(let i=0;i<rows.length;i+=300){const {error}=await sb.from("dataes_suivi").upsert(rows.slice(i,i+300),{onConflict:"cle"});if(error){$("dc_m").textContent=errMsg(error);return}}
+ rows.forEach(r=>{SU[r.cle]={...(SU[r.cle]||{}),...r}});$("dc_m").style.color="var(--ok)";$("dc_m").textContent=`${rows.length} correction(s) marquée(s) comme saisie(s).`;dcDraw()};
+
 // ===== PARAMÈTRES (admin et responsable de service) =====
-$("adm").onclick=()=>{const op=$("ad").classList.toggle("hide");$("flt").classList.toggle("hide",!op);$("adm").title=op?"Paramètres":"Retour à l'inventaire";render();if(!op){loadAdmin();regRef();regLoad();loadRevoques();deStats()}};
+$("adm").onclick=()=>{const op=$("ad").classList.toggle("hide");$("flt").classList.toggle("hide",!op);$("adm").title=op?"Paramètres":"Retour à l'inventaire";render();if(!op){loadAdmin();regRef();regLoad();loadRevoques();deStats();if($("dcdet").open)dcDraw()}};
 async function loadAdmin(){if(me.role!=="admin")return;
  const [dc,pr]=await Promise.all([sb.from("demandes_compte").select("*").order("created_at",{ascending:false}),sb.from("profiles").select("*").order("created_at",{ascending:false})]);
  const pm=Object.fromEntries((pr.data||[]).map(u=>[(u.email||"").toLowerCase(),u]));
@@ -626,9 +698,9 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.17.1",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.18.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
-  for(const t of ["suggestions","dataes","site_dataes"]){const r=await allRows(t,t==="dataes"?"equip_numero":t==="site_dataes"?"site_id":"id");if(!r.error)o[t]=r.data}
+  for(const t of ["suggestions","dataes","site_dataes","dataes_suivi"]){const r=await allRows(t,t==="dataes"?"equip_numero":t==="site_dataes"?"site_id":t==="dataes_suivi"?"cle":"id");if(!r.error)o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
   m.style.color="var(--ok)";m.textContent="Sauvegarde téléchargée : conservez le fichier en lieu sûr (il contient des données personnelles)."+(PH()?" Les fichiers des photos ne sont pas inclus (seule leur liste l'est).":"")}catch(e){m.textContent=errMsg(e)}};
 
@@ -662,6 +734,19 @@ $("r_x2").onclick=()=>{if(!REG.length){$("rmsg").textContent="Rien à exporter :
   const prov=[...new Set(l.flatMap(r=>[r.code,r.champ==="code"?r.ancienne_valeur:null,s&&s.code]).filter(isProv))].join(", ");
   return [RACT[act],ch,...vals,s&&s.actif===false?motifTxt(s):"",prov,tlTime(last.created_at),[...new Set(l.map(r=>r.auteur))].join(", ")]}).sort((a,b)=>String(a[3]).localeCompare(String(b[3]),"fr",{numeric:true}));
  csvDl(`modifications_pour_AS-Tech_${today()}.csv`,["Action","Champs modifiés",...ASTF.map(x=>x[1]),"Motif de révocation","Code provisoire","Dernière modification","Modifié par"],lines)};
+// Export au format du fichier AS-Tech d'origine : une ligne par bien, le code toujours rempli, les autres cases seulement si elles ont changé
+$("r_x3").onclick=()=>{if(!REG.length){$("rmsg").textContent="Rien à exporter : cliquez d'abord sur Afficher.";return}
+ const AK=new Set(ASTF.map(x=>x[0])),by=new Map();REG.forEach(r=>{const k=r.site_id!=null?"s"+r.site_id:"c"+r.code;if(!by.has(k))by.set(k,[]);by.get(k).push(r)});
+ const lines=[];by.forEach(l=>{const last=l[l.length-1],s=sites.find(x=>x.id===last.site_id),sup=l.some(r=>r.action==="suppression")||!s,cre=!sup&&l.some(r=>r.action==="creation");
+  const ch=new Set(l.map(r=>r.champ).filter(c=>AK.has(c)));if(ch.has("latitude")||ch.has("longitude")){ch.add("latitude");ch.add("longitude")}
+  const rev=!sup&&s.actif===false&&l.some(r=>r.champ==="actif"||r.champ==="motif_revocation"||r.champ==="doublon_de");
+  if(!sup&&!cre&&!rev&&!ch.size)return;   // rien qui concerne AS-Tech
+  const act=sup?"suppression":cre?"creation":rev?"revocation":"modification";
+  const vals=ASTF.map(([f])=>f==="code"?(s?s.code:last.code)||"":sup?(f==="nom"?last.designation||"":""):(cre||ch.has(f))?astVal(f,s[f]):"");
+  lines.push([RACT[act],...vals,rev?motifTxt(s):"",[...ch].map(c=>ASTL[c]).join(", "),tlTime(last.created_at)])});
+ lines.sort((a,b)=>String(a[2]).localeCompare(String(b[2]),"fr",{numeric:true}));
+ if(!lines.length){$("rmsg").textContent="Aucune modification de champ AS-Tech dans la sélection.";return}
+ csvDl(`AS-Tech_champs_modifies_${today()}.csv`,["Action",...ASTF.map(x=>x[1]),"Motif de révocation","Champs modifiés","Dernière modification"],lines);$("rmsg").style.color="";$("rmsg").textContent=`${lines.length} bien(s) exporté(s).`};
 $("r_mk").onclick=async()=>{const ids=REG.filter(r=>!r.reporte_le).map(r=>r.id),m=$("rmsg");m.style.color="";if(!ids.length){m.textContent="Aucune modification à marquer : cliquez d'abord sur Afficher.";return}
  if(!confirm(`Marquer ces ${ids.length} modification(s) comme reportées dans AS-Tech ? Elles ne seront plus proposées dans la liste « pas encore reportées ».`))return;let n=0;
  for(let i=0;i<ids.length;i+=500){const {data,error}=await sb.rpc("marquer_reportees",{p_ids:ids.slice(i,i+500)});if(error){m.textContent=errMsg(error);return}n+=data||0}

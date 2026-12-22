@@ -1,5 +1,5 @@
 -- =====================================================================================
--- INVENTAIRE DES SITES – schéma complet 1.17.0 (20/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
+-- INVENTAIRE DES SITES – schéma complet 1.18.0 (22/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
 -- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
 -- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
 -- audit_log, fonction marquer_connexion, bucket privé « photos ».
@@ -361,6 +361,27 @@ create policy site_dataes_lecture  on public.site_dataes for select to authentic
 create policy site_dataes_ecriture on public.site_dataes for all    to authenticated using (public.est_staff()) with check (public.est_staff());
 grant select, insert, update, delete on public.dataes, public.site_dataes to authenticated;
 revoke all on public.dataes, public.site_dataes from anon;
+
+-- ---------- Data ES : décisions et suivi de la saisie ----------
+create table if not exists public.dataes_suivi (
+  cle          text primary key,
+  decision     text check (decision in ('supprimer','conserver','ne_pas_creer')),
+  motif        text,
+  saisie_le    timestamptz,
+  saisie_sig   text,
+  maj_le       timestamptz not null default now(),
+  maj_par      uuid default auth.uid(),
+  maj_par_nom  text,
+  constraint dataes_suivi_motif check (decision is distinct from 'supprimer' or length(trim(coalesce(motif,''))) > 0)
+);
+
+alter table public.dataes_suivi enable row level security;
+drop policy if exists dataes_suivi_lecture on public.dataes_suivi;
+drop policy if exists dataes_suivi_ecriture on public.dataes_suivi;
+create policy dataes_suivi_lecture  on public.dataes_suivi for select to authenticated using (public.mon_role() is not null);
+create policy dataes_suivi_ecriture on public.dataes_suivi for all    to authenticated using (public.est_staff()) with check (public.est_staff());
+grant select, insert, update, delete on public.dataes_suivi to authenticated;
+revoke all on public.dataes_suivi from anon;
 
 -- ---------- Révocation pour doublon ----------
 -- Doublon : code AS-Tech de l'équipement conservé (obligatoire avec le motif « doublon », effacé sinon).
