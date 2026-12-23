@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.18.0 (22/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.19.0 (23/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -35,9 +35,10 @@ Hors application :
   sql/migration_1_16_1_protection_positions.sql  protection des positions relevées et rattrapage.
   sql/migration_1_17_0_data_es.sql   Data ES : copie des équipements (dataes) et rapprochements (site_dataes).
   sql/migration_1_18_0_data_es_suivi.sql  Data ES : décisions et suivi de la saisie (dataes_suivi).
+  sql/migration_1_19_0_revocation_hors_collectivite.sql  motif de révocation « ni géré ni propriété de la collectivité ».
   sql/corrections/                     corrections ponctuelles (annulation d'une saisie, suppression d'un bien créé par erreur).
   sql/archives/                        anciens imports, à ne plus exécuter.
-  sql/schema_complet_1_18_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
+  sql/schema_complet_1_19_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
                                  profiles, demandes_compte, parametres, sites, photos, photos_supprimees, audit_log,
                                  droits (RLS) par rôle, bucket privé « photos ».
                                  Fin du fichier : requête pour désigner le premier administrateur.
@@ -54,7 +55,7 @@ Rôles :
 Le contrôle est fait par la base (RLS et déclencheurs), pas seulement par l'interface.
 
 Mise en service :
-  1. Supabase : exécuter sql/schema_complet_1_18_0.sql (base vierge) ;
+  1. Supabase : exécuter sql/schema_complet_1_19_0.sql (base vierge) ;
      Authentication > URL Configuration : Site URL = https://boudward.github.io/SportMap/ (et l'ajouter aux Redirect URLs).
   2. Compléter config.js (Project URL + clé anon).
   3. GitHub : Settings > Pages > Deploy from a branch > main / (root).
@@ -140,3 +141,5 @@ Version 1.18.0 (22/12/2026) : Data ES, étape 2 : « base corrigée et correctio
   à examiner, inchangé), décisions pour les cas sans équivalent, carte, export CSV pour la saisie manuelle, marquage des corrections
   saisies. Registre : « Export AS-Tech : champs modifiés seuls » (format AS-Tech, code + cases modifiées). Liste et carte : filtres
   Gestion, Catégorie, Vérification, ERP et Typologie à choix multiples (cases à cocher).
+Version 1.19.0 (23/12/2026) : motif de révocation « Ni géré ni propriété de la collectivité (Ville, Métropole) » (code
+  hors_collectivite) ; dans Data ES, l'équipement est conservé et son propriétaire signalé à corriger.

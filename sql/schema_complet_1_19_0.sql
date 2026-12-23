@@ -1,5 +1,5 @@
 -- =====================================================================================
--- INVENTAIRE DES SITES – schéma complet 1.18.0 (22/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
+-- INVENTAIRE DES SITES – schéma complet 1.19.0 (23/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
 -- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
 -- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
 -- audit_log, fonction marquer_connexion, bucket privé « photos ».
@@ -93,7 +93,7 @@ create table public.sites (
   sous_fonction integer,
   notes text,
   actif boolean not null default true,   -- faux = équipement révoqué (plus visible)
-  motif_revocation text constraint sites_motif_revocation_valeurs check (motif_revocation in ('non_sportif','supprime','doublon')),
+  motif_revocation text constraint sites_motif_revocation_valeurs check (motif_revocation in ('non_sportif','supprime','doublon','hors_collectivite')),
   revoque_le timestamptz, revoque_par_nom text,
   verifie_le timestamptz,                -- dernière vérification sur place
   verifie_par uuid references public.profiles(id) on delete set null,

@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.18.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.19.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -432,7 +432,7 @@ async function simCreate(names,pts){if(!confirm(`Créer ${names.length} équipem
  $("f_n").textContent=`${data.length} équipement(s) créé(s) : ${data.map(d=>d.code).join(", ")}`;alert(`${data.length} équipement(s) créé(s) :\n`+data.map(d=>`${d.code} – ${d.nom}`).join("\n"))}
 
 // ===== RÉVOCATION (l'équipement reste en base mais n'est plus visible) =====
-const MREV={non_sportif:"Hors périmètre Pôle Sport",supprime:"Équipement supprimé",doublon:"Doublon"};
+const MREV={non_sportif:"Hors périmètre Pôle Sport",hors_collectivite:"Ni géré ni propriété de la Ville ou de la Métropole",supprime:"Équipement supprimé",doublon:"Doublon"};
 const motifTxt=s=>s.motif_revocation==="doublon"&&s.doublon_de?`Doublon de ${s.doublon_de}`:MREV[s.motif_revocation]||"";
 // Doublon : l'équipement conservé doit être un autre équipement actif, désigné par son code AS-Tech
 const rvCible=c=>{c=(c||"").trim();return c&&sites.find(s=>s.code===c&&s.actif!==false&&s.id!==RV.id)};
@@ -624,6 +624,7 @@ function dcCalc(){const lk={},sl=new Set();DEL.forEach(l=>{(lk[l.equip_numero]=l
   if(ss.length){const act=ss.filter(s=>s.actif!==false);
    if(!act.length){const m=ss.map(s=>s.motif_revocation);
     if(m.includes("supprime")){r.a="supprimer";r.motif="Équipement supprimé (révoqué dans AS-Tech)"}
+    else if(m.includes("hors_collectivite")){r.a="modifier";r.ch.push(["Propriétaire",[d.prop_type,d.prop_nom].filter(Boolean).join(" – ")||"(non renseigné)","Ni la Ville ni la Métropole (propriétaire à préciser)",""]);r.rem="Révoqué dans AS-Tech : ni géré ni propriété de la collectivité"}
     else if(m.every(x=>x==="doublon")){r.a="examiner";r.rem=`Révoqué pour doublon dans AS-Tech (${ss.map(motifTxt).join(", ")}) : rapprochez l'équipement conservé`}
     else{r.a="inchange";r.rem="Révoqué dans AS-Tech : "+ss.map(motifTxt).join(", ")}}
    else{const sp=act.find(fiable),s0=act[0];
@@ -698,7 +699,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.18.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.19.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   for(const t of ["suggestions","dataes","site_dataes","dataes_suivi"]){const r=await allRows(t,t==="dataes"?"equip_numero":t==="site_dataes"?"site_id":t==="dataes_suivi"?"cle":"id");if(!r.error)o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
