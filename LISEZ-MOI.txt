@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.19.0 (23/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.20.0 (24/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -143,3 +143,7 @@ Version 1.18.0 (22/12/2026) : Data ES, étape 2 : « base corrigée et correctio
   Gestion, Catégorie, Vérification, ERP et Typologie à choix multiples (cases à cocher).
 Version 1.19.0 (23/12/2026) : motif de révocation « Ni géré ni propriété de la collectivité (Ville, Métropole) » (code
   hors_collectivite) ; dans Data ES, l'équipement est conservé et son propriétaire signalé à corriger.
+Version 1.20.0 (24/12/2026) : Data ES : « Créer dans SportMap » pour un équipement Data ES sans équivalent, ou pour tous les
+  « à examiner » affichés (recherche aussi sur le type, ex. « dojo ») ; équipement créé avec code provisoire, catégorie, position,
+  adresse, rapprochement et parent = bien de la même installation Data ES ; les rapprochements ne proposent plus l'équipement
+  voisin d'une autre catégorie (ex. dojo d'un gymnase déjà rapproché). Pas de migration.

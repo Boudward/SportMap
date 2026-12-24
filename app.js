@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.19.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.20.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -567,10 +567,13 @@ $("de_f").onchange=async e=>{const f=e.target.files[0];if(!f)return;const m=$("d
  try{if(/^\s*[\[{]/.test(t)){const j=JSON.parse(t);recs=Array.isArray(j)?j:(j.results||j.records||[]).map(x=>x.fields||x)}else recs=parseCSV(t)}catch(_){m.textContent="Fichier illisible : choisissez l'export JSON ou CSV de Data ES.";return}
  await deEnregistrer(recs);e.target.value=""};
 // Catégorie SportMap la plus proche d'un type Data ES (sert seulement à classer les propositions)
-function deCat(d){const t=norm((d.type_nom||"")+" "+(d.famille||""));return /tennis de table|ping/.test(t)?"tennis_table":/piscine|bassin|natation/.test(t)?"piscine":/boul|petanque/.test(t)?"boulodrome":/tennis|padel/.test(t)?"tennis":/basket/.test(t)?"basket":/salle|gymnase|dojo|combat|danse|musculation/.test(t)?"gymnase":/multisport|city|plateau/.test(t)?"multisports":/football|rugby|athletisme|grand jeu|terrain/.test(t)?"stade":/fitness|agres|parcours|street|workout/.test(t)?"agres_fitness":"autre"}
+function deCat(d){const t=norm((d.type_nom||"")+" "+(d.famille||""));return /tennis de table|ping/.test(t)?"tennis_table":/piscine|bassin|natation/.test(t)?"piscine":/boul|petanque/.test(t)?"boulodrome":/tennis|padel/.test(t)?"tennis":/basket/.test(t)?"basket":/gymnase|salle multisport/.test(t)?"gymnase":/dojo|combat|boxe|danse|musculation|cardio|escrime|gymnastique|halterophilie|lutte|cours collectifs|salle/.test(t)?"salle_sports":/multisport|city|plateau/.test(t)?"multisports":/football|rugby|athletisme|grand jeu|terrain/.test(t)?"stade":/fitness|agres|parcours|street|workout/.test(t)?"agres_fitness":"autre"}
 const CATPROCHE={gymnase:["salle_sports","peps"],salle_sports:["gymnase","peps"],peps:["gymnase","salle_sports"],stade:["multisports"],multisports:["basket","stade"],basket:["multisports"]};
 function deScore(d,s){const dist=L.latLng(d.latitude,d.longitude).distanceTo([+s.latitude,+s.longitude]);if(dist>200)return null;let sc=dist<=30?3:dist<=80?2:1,why=[`${Math.round(dist)} m`];
- const c=deCat(d);if(c===s.categorie_site){sc+=2;why.push("même catégorie")}else if((CATPROCHE[c]||[]).includes(s.categorie_site)){sc+=1;why.push("catégorie proche")}
+ const c=deCat(d);if(c===s.categorie_site){sc+=2;why.push("même catégorie")}else{
+  // un bien déjà rapproché d'un équipement de sa propre catégorie n'est pas l'équipement voisin d'une autre catégorie (ex. le dojo d'un gymnase)
+  if(DEL.some(l=>l.site_id===s.id&&DEI[l.equip_numero]&&deCat(DEI[l.equip_numero])===s.categorie_site))return null;
+  if((CATPROCHE[c]||[]).includes(s.categorie_site)){sc+=1;why.push("catégorie proche")}else sc-=1}
  const a=ppMots(d.equip_nom+" "+(d.inst_nom||"")),b=ppMots(s.nom),com=a.filter(w=>b.includes(w));if(com.length){sc+=2;why.push("nom : "+com.slice(0,2).join(", ").toLowerCase())}
  if((d.perimetre==="ville")!==(s.proprietaire==="ville"))sc-=1;return{sc,dist,why:why.join(" · ")}}
 let DEP=[],DEMAP=null,DELAY=null;
@@ -636,6 +639,8 @@ function dcCalc(){const lk={},sl=new Set();DEL.forEach(l=>{(lk[l.equip_numero]=l
   else if(u.decision==="supprimer"){r.a="supprimer";r.motif=u.motif||""}
   else if(u.decision==="conserver"){r.a="inchange";r.rem="Conservé sans équivalent SportMap"}
   else r.a="examiner";
+  if(!ss.length&&d.inst_numero){const fr=DE.filter(x=>x.inst_numero===d.inst_numero&&x.equip_numero!==d.equip_numero).flatMap(x=>(lk[x.equip_numero]||[]).map(id=>sites.find(s=>s.id===id))).filter(s=>s&&s.actif!==false);
+   if(fr.length){r.par=fr.find(s=>!isProv(s.code))||fr[0];r.rem=[r.rem,`Même installation que ${r.par.code||""} ${r.par.nom}`].filter(Boolean).join(" ; ")}}
   R.push(r)});
  sites.filter(s=>s.actif!==false&&!sl.has(s.id)).forEach(s=>{const u=SU["S"+s.id]||{};
   R.push({cle:"S"+s.id,d:null,ss:[s],a:u.decision==="ne_pas_creer"?"ne_pas_creer":"creer",motif:"",rem:hasGeo(s)&&!fiable(s)?"Position à confirmer sur place":"",lat:hasGeo(s)?+s.latitude:null,lon:hasGeo(s)?+s.longitude:null,
@@ -643,10 +648,10 @@ function dcCalc(){const lk={},sl=new Set();DEL.forEach(l=>{(lk[l.equip_numero]=l
  R.forEach(r=>{r.sig=JSON.stringify([r.a,r.ch.map(c=>[c[0],c[2]]),r.motif]);const u=SU[r.cle];r.saisi=u&&u.saisie_sig===r.sig?u.saisie_le:null});
  DCR=R;return R}
 const dcAfaire=r=>["modifier","supprimer","creer"].includes(r.a)&&!r.saisi;
-function dcVue(){const f=$("dc_f").value,q=norm($("dc_q").value||"");return DCR.filter(r=>(f==="afaire"?dcAfaire(r):f==="tous"?true:r.a===f)&&(!q||norm([r.cle,r.d&&r.d.equip_nom,r.d&&r.d.inst_nom,r.d&&r.d.commune,...r.ss.map(s=>s.nom+" "+(s.code||""))].join(" ")).includes(q)))}
+function dcVue(){const f=$("dc_f").value,q=norm($("dc_q").value||"");return DCR.filter(r=>(f==="afaire"?dcAfaire(r):f==="tous"?true:r.a===f)&&(!q||norm([r.cle,r.d&&r.d.equip_nom,r.d&&r.d.inst_nom,r.d&&r.d.commune,r.d&&r.d.type_nom,r.d&&r.d.famille,...r.ss.map(s=>s.nom+" "+(s.code||""))].join(" ")).includes(q)))}
 function dcDraw(){if(!DEOK){$("dc_n").textContent="";return}dcCalc();const V=dcVue(),n=k=>DCR.filter(r=>r.a===k).length,a=DCR.filter(dcAfaire).length;
  $("dc_n").innerHTML=`<b>${a}</b> correction(s) à saisir dans Data ES · ${n("modifier")} à modifier · ${n("supprimer")} à supprimer · ${n("creer")} à créer · ${n("examiner")} à examiner · ${n("inchange")} inchangé(s)${n("ne_pas_creer")?` · ${n("ne_pas_creer")} à ne pas déclarer`:""} — ${V.length} ligne(s) affichée(s)`;
- const dec=r=>{if(r.d&&!r.ss.length){const u=SU[r.cle]||{},v=u.decision==="supprimer"?"sup:"+(u.motif||""):u.decision||"";return `<select data-dcd="${esc(r.cle)}" aria-label="Décision"><option value="">— À examiner —</option>${DCMOT.map(m=>`<option value="sup:${esc(m)}"${v==="sup:"+m?" selected":""}>Supprimer : ${esc(m)}</option>`).join("")}${u.decision==="supprimer"&&!DCMOT.includes(u.motif)?`<option value="sup:${esc(u.motif||"")}" selected>Supprimer : ${esc(u.motif||"")}</option>`:""}<option value="conserver"${v==="conserver"?" selected":""}>Conserver tel quel</option></select>`}
+ const dec=r=>{if(r.d&&!r.ss.length){const u=SU[r.cle]||{},v=u.decision==="supprimer"?"sup:"+(u.motif||""):u.decision||"";return `<select data-dcd="${esc(r.cle)}" aria-label="Décision"><option value="">— À examiner —</option>${DCMOT.map(m=>`<option value="sup:${esc(m)}"${v==="sup:"+m?" selected":""}>Supprimer : ${esc(m)}</option>`).join("")}${u.decision==="supprimer"&&!DCMOT.includes(u.motif)?`<option value="sup:${esc(u.motif||"")}" selected>Supprimer : ${esc(u.motif||"")}</option>`:""}<option value="conserver"${v==="conserver"?" selected":""}>Conserver tel quel</option></select><br><button type="button" class="lnk" data-dcc="${esc(r.cle)}">Créer dans SportMap</button>`}
   if(!r.d)return `<select data-dcd="${esc(r.cle)}" aria-label="Décision"><option value="">Créer dans Data ES</option><option value="ne_pas_creer"${r.a==="ne_pas_creer"?" selected":""}>Ne pas déclarer</option></select>`;return ""};
  $("dc_rows").innerHTML=V.slice(0,500).map((r,i)=>`<tr data-dci="${esc(r.cle)}"><td class="nw"><span class="tag" style="background:${DCA[r.a][1]};color:#fff">${DCA[r.a][0]}</span></td>
   <td>${r.d?`<a href="${DEFICHE(r.d.equip_numero)}" target="_blank" rel="noopener">${esc(r.d.equip_numero)}</a><br><b>${esc(r.d.equip_nom||"")}</b><br><small class="meta">${esc([r.d.type_nom,r.d.inst_nom,r.d.commune].filter(Boolean).join(" · "))}</small>`:'<span class="meta">—</span>'}</td>
@@ -658,7 +663,17 @@ function dcDraw(){if(!DEOK){$("dc_n").textContent="";return}dcCalc();const V=dcV
   L.circleMarker(p,{radius:r.a==="inchange"?4:7,color:"#fff",weight:2,fillColor:DCA[r.a][1],fillOpacity:1}).bindTooltip(`<b>${DCA[r.a][0]}</b><br>${esc(r.d?r.d.equip_nom||r.d.equip_numero:r.ss[0].nom)}${r.ss.length?"<br><small>Touchez pour ouvrir la fiche SportMap</small>":""}`).on("click",()=>{if(r.ss.length)openFi(r.ss[0].id);else{const t=$("dc_rows").querySelector(`[data-dci="${CSS.escape(r.cle)}"]`);if(t)t.scrollIntoView({block:"nearest"})}}).addTo(DCLAY)});
  setTimeout(()=>{DCMAP.invalidateSize();if(b.length&&!DCMAP._fit){DCMAP.fitBounds(b,{padding:[30,30],maxZoom:16});DCMAP._fit=1}},50)}
 ["dc_f","dc_q"].forEach(i=>$(i).addEventListener("input",()=>{if(DCMAP)DCMAP._fit=0;dcDraw()}));$("dcdet").addEventListener("toggle",()=>{if($("dcdet").open)dcDraw()});
-$("dc_rows").onclick=e=>{const b=e.target.closest("[data-dco]");if(b)openFi(+b.dataset.dco)};
+$("dc_rows").onclick=e=>{const c=e.target.closest("[data-dcc]");if(c){const r=DCR.find(x=>x.cle===c.dataset.dcc);if(r)dcCreer([r]);return}const b=e.target.closest("[data-dco]");if(b)openFi(+b.dataset.dco)};
+// Créer dans SportMap des équipements Data ES sans équivalent : déjà rapprochés, parent = bien de la même installation s'il existe
+function dcNom(d){const e=(d.equip_nom||"").trim(),i=(d.inst_nom||"").trim();return(e&&i&&!norm(e).includes(norm(i))?`${e} – ${i}`:e||i||d.equip_numero).toUpperCase().slice(0,200)}
+async function dcCreer(L2){L2=L2.filter(r=>r.d&&!r.ss.length);if(!L2.length){$("dc_m").textContent="Aucun équipement Data ES sans équivalent parmi les lignes affichées.";return}
+ if(!confirm(`Créer ${L2.length} équipement(s) dans SportMap à partir de Data ES ?\n\n${L2.slice(0,8).map(r=>"• "+dcNom(r.d)+" ("+SCAT[deCat(r.d)]+")").join("\n")}${L2.length>8?"\n…":""}\n\nIls recevront un code provisoire (P…), seront rapprochés de Data ES et marqués « ! » jusqu'à leur vérification sur place.`))return;
+ const rows=L2.map(r=>{const d=r.d;return{nom:dcNom(d),proprietaire:d.perimetre==="metropole"?"metropole":"ville",categorie_site:deCat(d),adresse:d.adresse||null,code_postal:d.code_postal||null,commune:(d.commune||"").toUpperCase()||null,
+  latitude:d.latitude,longitude:d.longitude,parent:r.par&&!isProv(r.par.code)?r.par.code:null,notes:`Créé depuis Data ES ${d.equip_numero}${d.type_nom?" ("+d.type_nom+")":""}${r.par?" – même installation que "+(r.par.code||"")+" "+r.par.nom:""}`,maj_par:me.id,maj_par_nom:nm()}});
+ $("dc_m").style.color="";$("dc_m").textContent="Création en cours…";const {data,error}=await sb.from("sites").insert(rows).select("id,code,nom");if(error){$("dc_m").textContent="Création impossible : "+errMsg(error);return}
+ const lk=data.map((s,i)=>({site_id:s.id,equip_numero:L2[i].d.equip_numero,valide_par:me.id,valide_par_nom:nm()}));const e2=await sb.from("site_dataes").insert(lk);
+ await load();if(DCMAP)DCMAP._fit=0;dcDraw();$("dc_m").style.color=e2.error?"":"var(--ok)";$("dc_m").textContent=`${data.length} équipement(s) créé(s) dans SportMap (${data.map(s=>s.code).join(", ")})${e2.error?" ; rapprochement impossible : "+errMsg(e2.error):", rapprochés de Data ES"}.`}
+$("dc_cr").onclick=()=>dcCreer(dcVue().filter(r=>r.a==="examiner"));
 $("dc_rows").onchange=async e=>{const c=e.target.closest("[data-dcd]");if(!c)return;const v=c.value,k=c.dataset.dcd;
  let row={cle:k,decision:null,motif:null,maj_par:me.id,maj_par_nom:nm(),maj_le:new Date().toISOString()};if(v.startsWith("sup:")){row.decision="supprimer";row.motif=v.slice(4)}else if(v)row.decision=v;
  const {error}=await sb.from("dataes_suivi").upsert(row,{onConflict:"cle"});if(error){alert(errMsg(error));return}SU[k]={...(SU[k]||{}),...row};dcDraw()};
@@ -699,7 +714,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.19.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.20.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   for(const t of ["suggestions","dataes","site_dataes","dataes_suivi"]){const r=await allRows(t,t==="dataes"?"equip_numero":t==="site_dataes"?"site_id":t==="dataes_suivi"?"cle":"id");if(!r.error)o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
