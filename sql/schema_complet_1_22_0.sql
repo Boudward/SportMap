@@ -1,5 +1,5 @@
 -- =====================================================================================
--- INVENTAIRE DES SITES – schéma complet 1.21.0 (24/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
+-- INVENTAIRE DES SITES – schéma complet 1.22.0 (24/12/2026) – avec base de référence et registre des modifications – champs du recensement AS-Tech, liste des typologies
 -- Recrée TOUTE la base sur un projet Supabase vierge (à exécuter dans SQL Editor, d'un seul bloc).
 -- Structure reprise de Stades 3M : profiles, demandes_compte, parametres, photos, photos_supprimees,
 -- audit_log, fonction marquer_connexion, bucket privé « photos ».
@@ -369,6 +369,7 @@ create table if not exists public.dataes_suivi (
   motif        text,
   saisie_le    timestamptz,
   saisie_sig   text,
+  corrections  jsonb,                      -- corrections manuelles à saisir dans Data ES, par champ
   maj_le       timestamptz not null default now(),
   maj_par      uuid default auth.uid(),
   maj_par_nom  text,

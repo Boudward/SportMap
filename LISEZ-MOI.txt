@@ -1,4 +1,4 @@
-SPORTMAP – INVENTAIRE DES SITES – version 1.21.0 (24/12/2026)
+SPORTMAP – INVENTAIRE DES SITES – version 1.22.0 (24/12/2026)
 Structure reprise de STADES 3M 4.21.0 (mêmes fichiers, même connexion, même gestion des photos),
 avec une charte graphique distincte, inspirée des couleurs de Google Maps (bleu #1a73e8, rouge #ea4335, gris). Une seule base : la production.
 
@@ -38,9 +38,10 @@ Hors application :
   sql/migration_1_19_0_revocation_hors_collectivite.sql  motif de révocation « ni géré ni propriété de la collectivité ».
   sql/migration_1_21_0_quartiers.sql  quartiers de Montpellier : table quartiers, colonne sites.quartier calculée par la base.
   quartiers.json                       contours des 7 quartiers pour le calque (Montpellier Méditerranée Métropole, ODbL).
+  sql/migration_1_22_0_data_es_corrections.sql  Data ES : corrections manuelles (dataes_suivi.corrections).
   sql/corrections/                     corrections ponctuelles (annulation d'une saisie, suppression d'un bien créé par erreur).
   sql/archives/                        anciens imports, à ne plus exécuter.
-  sql/schema_complet_1_21_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
+  sql/schema_complet_1_22_0.sql   crée TOUTE la base sur un projet Supabase vierge (SQL Editor, d'un seul bloc) :
                                  profiles, demandes_compte, parametres, sites, photos, photos_supprimees, audit_log,
                                  droits (RLS) par rôle, bucket privé « photos ».
                                  Fin du fichier : requête pour désigner le premier administrateur.
@@ -57,7 +58,7 @@ Rôles :
 Le contrôle est fait par la base (RLS et déclencheurs), pas seulement par l'interface.
 
 Mise en service :
-  1. Supabase : exécuter sql/schema_complet_1_21_0.sql (base vierge) ;
+  1. Supabase : exécuter sql/schema_complet_1_22_0.sql (base vierge) ;
      Authentication > URL Configuration : Site URL = https://boudward.github.io/SportMap/ (et l'ajouter aux Redirect URLs).
   2. Compléter config.js (Project URL + clé anon).
   3. GitHub : Settings > Pages > Deploy from a branch > main / (root).
@@ -155,3 +156,8 @@ Version 1.21.0 (24/12/2026) : quartier de Montpellier. La base calcule le quarti
   Source des contours : Montpellier Méditerranée Métropole, data.montpellier3m.fr, licence ODbL.
 Version 1.21.0 (24/12/2026, suite) : bouton « Installer l'application » en haut à droite quand l'appli n'est pas installée
   (fenêtre d'installation du navigateur ; marche à suivre sur iPhone/iPad). Affichage seulement : pas de changement de version.
+Version 1.22.0 (24/12/2026) : onglet « Data ES » à côté de Carte et Liste (admin et responsable de service) regroupant import,
+  rapprochements et base corrigée (filtre Périmètre, hors périmètre compris) ; fiche Data ES (clic sur une ligne) : informations
+  nationales, mini-carte, rapprochements (ajout, retrait, création dans SportMap), révocation dans Data ES avec motif (aussi pour
+  un équipement rapproché), corrections manuelles de chaque champ (nom, installation, type parmi les 185 types, propriétaire,
+  adresse, code postal, commune, coordonnées, accès libre, autre) ; l'export recense toutes les corrections, une ligne par champ.
