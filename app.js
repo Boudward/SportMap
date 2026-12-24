@@ -1,4 +1,4 @@
-/* INVENTAIRE DES SITES – application – version 1.20.0 (structure reprise de Stades 3M 4.21.0) */
+/* INVENTAIRE DES SITES – application – version 1.21.0 (structure reprise de Stades 3M 4.21.0) */
 const INVITE=/type=(invite|recovery)/.test(location.hash); // lien d'invitation ou de réinitialisation reçu par e-mail
 const ENVS = window.SI_ENVS||{}, TITRE0 = document.title;
 function envDuLien(){ // lien d'invitation ou de réinitialisation : la base est déduite de l'émetteur du jeton
@@ -179,15 +179,16 @@ $("rfr").onclick=load;
 
 // ===== FILTRES, LISTE, CARTE =====
 // Filtres à choix multiples : une liste de cases à cocher ; rien de coché = pas de filtre
-const MSALL={f_p:"Ville et Métropole",f_c:"Toutes",f_v:"Tous (hors révoqués)",f_e:"Tous",f_t:"Toutes"},MSLAB={};
+const MSALL={f_p:"Ville et Métropole",f_c:"Toutes",f_v:"Tous (hors révoqués)",f_e:"Tous",f_t:"Toutes",f_qu:"Tous"},MSLAB={};
 function msFill(id,items){const keep=new Set(msVals(id));MSLAB[id]=Object.fromEntries(items);
  $(id).querySelector(".msl").innerHTML=items.map(([v,l])=>`<label class="ck"><input type="checkbox" value="${esc(v)}"${keep.has(v)?" checked":""}> ${esc(l)}</label>`).join("")+'<button type="button" class="lnk msx">Tout décocher</button>';msSum(id)}
 const msVals=id=>[...$(id).querySelectorAll(".msl input:checked")].map(i=>i.value);
 function msSum(id){const v=msVals(id);$(id+"_s").textContent=!v.length?MSALL[id]:v.length===1?MSLAB[id][v[0]]:`${v.length} sélectionnés`;$(id).classList.toggle("on",!!v.length)}
-["f_p","f_c","f_v","f_e","f_t"].forEach(id=>{const d=$(id);d.addEventListener("change",()=>{msSum(id);render()});d.addEventListener("click",e=>{if(e.target.closest(".msx")){d.querySelectorAll(".msl input").forEach(i=>i.checked=false);msSum(id);render()}})});
+["f_p","f_c","f_v","f_e","f_t","f_qu"].forEach(id=>{const d=$(id);d.addEventListener("change",()=>{msSum(id);render()});d.addEventListener("click",e=>{if(e.target.closest(".msx")){d.querySelectorAll(".msl input").forEach(i=>i.checked=false);msSum(id);render()}})});
 document.addEventListener("click",e=>document.querySelectorAll("details.ms[open]").forEach(d=>{if(!d.contains(e.target))d.open=false}));
 document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelectorAll("details.ms[open]").forEach(d=>{d.open=false;d.querySelector("summary").focus()})});
 msFill("f_v",[["non","À vérifier"],["oui","Vérifiés"],["gps","Sans coordonnées GPS"],["prov","À créer dans AS-Tech"],["rev","Révoqués"]]);msFill("f_e",[["oui","ERP"],["non","Non ERP"]]);
+const QUARTIERS=["Centre","Croix d'Argent","Les Cévennes","Hôpitaux-Facultés","Mosson","Port Marianne","Prés d'Arènes"];msFill("f_qu",[...QUARTIERS.map(q=>[q,q]),["-","Hors Montpellier ou sans position"]]);
 function fillFilters(){
  msFill("f_p",Object.entries(SPROP));msFill("f_c",Object.entries(SCAT));
  const com=[...new Set(sites.map(s=>s.commune).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
@@ -197,12 +198,12 @@ function fillFilters(){
  const hl=[...new Set(sites.map(s=>s.typologie).filter(c=>c&&!TYPO.some(t=>t.code===c)))].sort();
  msFill("f_t",[...TYPO.map(t=>[t.code,t.designation]),...hl.map(c=>[c,c+" (hors liste)"]),["-","Sans typologie"]])}
 $("f_q").addEventListener("input",render);
-function filtered(){const q=norm($("f_q").value),T=msVals("f_t"),E=msVals("f_e"),P=msVals("f_p"),C=msVals("f_c"),V=msVals("f_v");
+function filtered(){const q=norm($("f_q").value),QU=msVals("f_qu"),T=msVals("f_t"),E=msVals("f_e"),P=msVals("f_p"),C=msVals("f_c"),V=msVals("f_v");
  // Vérification : les choix cochés s'additionnent (« ou ») ; les révoqués n'apparaissent que si « Révoqués » est coché
  const vok=s=>!V.length?s.actif!==false:V.some(v=>v==="rev"?s.actif===false:s.actif!==false&&(v==="oui"?!!s.verifie_le:v==="non"?!s.verifie_le:v==="prov"?isProv(s.code):!hasGeo(s)));
  let r=sites.filter(vok).filter(s=>(!P.length||P.some(p=>p==="-"?!s.proprietaire:s.proprietaire===p))&&(!T.length||T.some(t=>t==="-"?!s.typologie:s.typologie===t))&&(!C.length||C.includes(s.categorie_site))
-  &&(!E.length||E.some(e=>(e==="oui")===!!s.erp))
-  &&(!q||norm([s.nom,s.nom_court,s.code,s.numero,s.adresse,s.commune,s.ref_cadastrale,s.typologie,tlab(s.typologie),SCAT[s.categorie_site]].join(" ")).includes(q)));
+  &&(!E.length||E.some(e=>(e==="oui")===!!s.erp))&&(!QU.length||QU.some(x=>x==="-"?!s.quartier:s.quartier===x))
+  &&(!q||norm([s.nom,s.nom_court,s.code,s.numero,s.adresse,s.commune,s.quartier,s.ref_cadastrale,s.typologie,tlab(s.typologie),SCAT[s.categorie_site]].join(" ")).includes(q)));
  r.forEach(s=>s._d=POS&&hasGeo(s)?km(POS,[+s.latitude,+s.longitude]):Infinity);
  const k=SORT.k,d=SORT.d,val=s=>k==="erp"?(s.erp?"0":"1"):k==="dist"?s._d:k==="cat"?SCAT[s.categorie_site]||"":k==="verif"?s.verifie_le||"":String(s[k]??"");
  return r.sort((a,b)=>{const x=val(a),y=val(b);return (typeof x==="number"?x-y:String(x).localeCompare(String(y),"fr",{numeric:true}))*d})}
@@ -240,14 +241,22 @@ const pinIcon=(c,big)=>L.divIcon({className:"",iconSize:big?[28,28]:[22,22],icon
 // Le choix est mémorisé sur l'appareil. Échelle métrique en bas à gauche.
 const geopf=(layer,fmt,style)=>`https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${layer}&STYLE=${encodeURIComponent(style||"normal")}&FORMAT=${fmt}&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
 const memo=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(_){}};
+// Quartiers de Montpellier (contours : Montpellier Méditerranée Métropole, data.montpellier3m.fr, licence ODbL)
+const QCOL={"Centre":"#d93025","Croix d'Argent":"#e37400","Les Cévennes":"#188038","Hôpitaux-Facultés":"#1a73e8","Mosson":"#9334e6","Port Marianne":"#12b5cb","Prés d'Arènes":"#b06000"};
+let QGEO=null;const qGeo=()=>QGEO||(QGEO=fetch("quartiers.json?v=1").then(r=>r.json()).catch(()=>null));
+function qCalque(){const g=L.layerGroup();qGeo().then(j=>{if(!j)return;j.features.forEach(f=>{const n=f.properties.name,c=QCOL[n]||"#5f6368",ll=f.geometry.coordinates[0].map(([x,y])=>[y,x]);
+  L.polygon(ll,{color:c,weight:2,opacity:.9,fillColor:c,fillOpacity:.07,interactive:false}).addTo(g);
+  const cx=ll.reduce((a,p)=>a+p[0],0)/ll.length,cy=ll.reduce((a,p)=>a+p[1],0)/ll.length;
+  L.marker([cx,cy],{interactive:false,keyboard:false,icon:L.divIcon({className:"qlab",html:`<span style="color:${c}">${esc(n)}</span>`,iconSize:[0,0]})}).addTo(g)})});return g}
 function fonds(m){const o={maxZoom:20,maxNativeZoom:19};
  const base={"Plan":L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{...o,attribution:"© OpenStreetMap"}),
   "Plan IGN":L.tileLayer(geopf("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2","image/png"),{...o,attribution:"© IGN"}),
   "Vue satellite":L.tileLayer(geopf("ORTHOIMAGERY.ORTHOPHOTOS","image/jpeg"),{...o,attribution:"© IGN – photographies aériennes"})};
- const over={"Cadastre":L.tileLayer(geopf("CADASTRALPARCELS.PARCELLAIRE_EXPRESS","image/png","PCI vecteur"),{...o,attribution:"© IGN – cadastre"})};
- (base[memo("si_fond")]||base["Plan"]).addTo(m);if(memo("si_cadastre")==="1")over["Cadastre"].addTo(m);
+ const over={"Cadastre":L.tileLayer(geopf("CADASTRALPARCELS.PARCELLAIRE_EXPRESS","image/png","PCI vecteur"),{...o,attribution:"© IGN – cadastre"}),"Quartiers de Montpellier":qCalque()};
+ over["Quartiers de Montpellier"].getAttribution=()=>"Quartiers © Montpellier Méditerranée Métropole (ODbL)";
+ (base[memo("si_fond")]||base["Plan"]).addTo(m);if(memo("si_cadastre")==="1")over["Cadastre"].addTo(m);if(memo("si_quartiers")==="1")over["Quartiers de Montpellier"].addTo(m);
  L.control.layers(base,over,{collapsed:true}).addTo(m);L.control.scale({imperial:false,maxWidth:140}).addTo(m);
- m.on("baselayerchange",e=>memo("si_fond",e.name));m.on("overlayadd",e=>{if(e.name==="Cadastre")memo("si_cadastre","1")});m.on("overlayremove",e=>{if(e.name==="Cadastre")memo("si_cadastre","0")})}
+ m.on("baselayerchange",e=>memo("si_fond",e.name));m.on("overlayadd",e=>{if(e.name==="Cadastre")memo("si_cadastre","1");if(e.name==="Quartiers de Montpellier")memo("si_quartiers","1")});m.on("overlayremove",e=>{if(e.name==="Cadastre")memo("si_cadastre","0");if(e.name==="Quartiers de Montpellier")memo("si_quartiers","0")})}
 // Équipements au même endroit (moins de SAME mètres les uns des autres, ex. coordonnées identiques) : à tous les zooms,
 // écartés en éventail autour de leur position réelle (en spirale au-delà de 8), reliés à elle par un trait fin ;
 // chacun reste visible et cliquable. Les équipements simplement voisins se séparent d'eux-mêmes en zoomant.
@@ -305,7 +314,7 @@ function openFi(id){const s=sites.find(x=>x.id===id);if(!s)return;CUR=s;history.
   <div id="phill"></div>
   ${s.actif===false?`<div class="verif rev"><b>Équipement révoqué</b> : ${esc(motifTxt(s)||"motif non renseigné")}${s.revoque_le?`, le ${dDay(s.revoque_le)}`:""}${s.revoque_par_nom?" par "+esc(s.revoque_par_nom):""}. Il n'est plus visible dans l'inventaire.</div>`:""}
   <div class="verif${s.verifie_le?"":" no"}">${s.verifie_le?`Vérifié sur place le <b>${dDay(s.verifie_le)}</b>${s.verifie_par_nom?" par "+esc(s.verifie_par_nom):""}`:"<b>Jamais vérifié sur place.</b>"}</div>
-  <dl class="fi">${isProv(s.code)?`<dt>Code</dt><dd>${esc(s.code)} <span class="tag s-att">provisoire</span> en attente du code attribué dans AS-Tech</dd>`:row("Code AS-Tech",s.code)}${row("Adresse",[[s.numero,s.adresse].filter(Boolean).join(" "),s.commune].filter(Boolean).join(", "))}
+  <dl class="fi">${isProv(s.code)?`<dt>Code</dt><dd>${esc(s.code)} <span class="tag s-att">provisoire</span> en attente du code attribué dans AS-Tech</dd>`:row("Code AS-Tech",s.code)}${row("Adresse",[[s.numero,s.adresse].filter(Boolean).join(" "),s.commune].filter(Boolean).join(", "))}${s.quartier?row("Quartier",s.quartier):""}
   ${row("Nom court",s.nom_court)}${me.role==="admin"?row("Parent",s.parent):""}${row("Référence cadastrale",s.ref_cadastrale)}${row("Typologie AS-Tech",tlab(s.typologie))}<dt>ERP</dt><dd>${s.erp?"Oui":"Non"}</dd>
   ${row("Coordonnées GPS",hasGeo(s)?`${(+s.latitude).toFixed(6)}, ${(+s.longitude).toFixed(6)}${s.gps_source?` – position proposée (${GSRC[s.gps_source]}), à confirmer sur place`:""}${s.gps_precision?` (±${s.gps_precision} m${s.gps_releve_le?", relevé le "+dDay(s.gps_releve_le):""})`:""}`:"")}
   ${row("Notes",s.notes)}
@@ -714,7 +723,7 @@ const AACT={INSERT:"Création",UPDATE:"Modification",DELETE:"Suppression"},ATAB=
 async function loadAudit(){let q=sb.from("audit_log").select("*").order("created_at",{ascending:false}).limit(200);if($("afl").value)q=q.eq("table_nom",$("afl").value);const {data,error}=await q;
  $("arows").innerHTML=error?`<tr><td colspan="5" class="msg">${esc(errMsg(error))}</td></tr>`:(data||[]).map(a=>`<tr><td class="nw">${tlTime(a.created_at)}</td><td>${esc(a.auteur||"—")}</td><td>${esc((ATAB[a.table_nom]||a.table_nom)+" "+(a.libelle||a.objet_id||""))}</td><td>${AACT[a.action]||esc(a.action)}</td><td style="font-size:12px">${esc(a.detail?Object.keys(a.detail).join(", "):"")}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">Aucune entrée.</td></tr>`}
 $("abtn").onclick=$("afl").onchange=loadAudit;
-$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.20.0",environnement:ENV,date:new Date().toISOString()};
+$("bkp").onclick=async()=>{const m=$("dmsg");m.style.color="";m.textContent="Préparation…";const o={application:"inventaire_sites",version:"1.21.0",environnement:ENV,date:new Date().toISOString()};
  try{for(const t of ["profiles","demandes_compte","sites","typologies","parametres",...(PH()?["photos"]:[]),"audit_log","modifications","sites_reference"]){const r=await allRows(t);if(r.error)throw r.error;o[t]=r.data}
   for(const t of ["suggestions","dataes","site_dataes","dataes_suivi"]){const r=await allRows(t,t==="dataes"?"equip_numero":t==="site_dataes"?"site_id":t==="dataes_suivi"?"cle":"id");if(!r.error)o[t]=r.data}
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:"application/json"}));a.download=`inventaire_sites_sauvegarde_${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4e3);
