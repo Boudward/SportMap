@@ -781,4 +781,14 @@ $("r_mk").onclick=async()=>{const ids=REG.filter(r=>!r.reporte_le).map(r=>r.id),
 document.querySelectorAll("dialog").forEach(d=>{if(d.id==="dPw"||d.id==="dEd")return;d.addEventListener("click",e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close()})});
 // page de saisie installable sur l'écran d'accueil du téléphone
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+// Bouton « Installer l'application » : visible seulement si l'appli n'est pas déjà installée et que l'appareil le permet
+// (Chrome, Edge, Samsung Internet : fenêtre d'installation du navigateur ; iPhone/iPad : marche à suivre)
+let DIP=null;const estInstallee=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true,
+ estIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+function instMaj(){$("inst").classList.toggle("hide",estInstallee()||!(DIP||estIOS))}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();DIP=e;instMaj()});
+window.addEventListener("appinstalled",()=>{DIP=null;instMaj()});
+matchMedia("(display-mode: standalone)").addEventListener("change",instMaj);
+$("inst").onclick=async()=>{if(DIP){DIP.prompt();try{await DIP.userChoice}catch(_){}DIP=null;instMaj()}else if(estIOS)$("dInst").showModal()};
+instMaj();
 $("boot").remove();appliquerEnv();start();

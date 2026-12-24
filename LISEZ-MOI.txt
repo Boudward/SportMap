@@ -153,3 +153,5 @@ Version 1.21.0 (24/12/2026) : quartier de Montpellier. La base calcule le quarti
   création ou déplacement (vide hors Montpellier ou sans position ; valeur calculée, non tracée au registre) ; quartier dans la
   fiche, filtre « Quartier » à choix multiples, recherche, calque « Quartiers de Montpellier » à cocher sur la carte (mémorisé).
   Source des contours : Montpellier Méditerranée Métropole, data.montpellier3m.fr, licence ODbL.
+Version 1.21.0 (24/12/2026, suite) : bouton « Installer l'application » en haut à droite quand l'appli n'est pas installée
+  (fenêtre d'installation du navigateur ; marche à suivre sur iPhone/iPad). Affichage seulement : pas de changement de version.
